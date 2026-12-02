@@ -29,27 +29,34 @@ as $$
   order by m.last_visit_at desc nulls last, n.name
 $$;
 
--- Besuch merken: last_visit_at → prev_visit_at, höchstens alle 30 Minuten. true = aktualisiert.
+-- Besuch merken (2.3, 2.4): last_visit_at bei jedem Betreten aktuell (Ziel «zuletzt besucht»). Ein neuer Besuch beginnt
+-- frühestens 30 Minuten nach dem letzten: nur dann wandert der alte Wert nach prev_visit_at (Grundlage «neu seit Ihrem
+-- letzten Besuch», UB11). true = neuer Besuch begonnen.
 create or replace function public.touch_network_visit(p_network_id uuid)
 returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $f$
 declare
-  v_count int;
+  v_last timestamptz;
+  v_new boolean;
 begin
   if not private.is_member(p_network_id) then
     return false;
   end if;
-  update public.memberships m
-  set prev_visit_at = m.last_visit_at, last_visit_at = now()
+  select m.last_visit_at into v_last
+  from public.memberships m
   where m.user_id = auth.uid() and m.network_id = p_network_id
-    and (m.last_visit_at is null or m.last_visit_at < now() - interval '30 minutes');
-  get diagnostics v_count = row_count;
-  return v_count > 0;
+  for update;
+  v_new := v_last is null or v_last < now() - interval '30 minutes';
+  update public.memberships m
+  set prev_visit_at = case when v_new then v_last else m.prev_visit_at end,
+      last_visit_at = now()
+  where m.user_id = auth.uid() and m.network_id = p_network_id;
+  return v_new;
 end;
-$$;
+$f$;
 
 -- Superadmin betritt ein Netzwerk ohne eigene Mitgliedschaft: ein Eintrag je Sitzung und Netzwerk
 create or replace function public.log_superadmin_enter(p_network_id uuid)

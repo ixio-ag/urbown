@@ -48,12 +48,13 @@ test("Styleguide mit ENABLE_STYLEGUIDE: erreichbar, noindex, axe ohne Verstösse
   expect(errors).toEqual([]);
 });
 
-test("app.localhost zeigt den Platzhalter der Netzwerk-App", async ({ page }) => {
-  const response = await page.goto("http://app.localhost:3100/irgendein/pfad");
+test("app.localhost: Login, noindex; ohne Sitzung führt jeder Pfad zum Login mit next", async ({ page }) => {
+  const response = await page.goto("http://app.localhost:3100/");
   expect(response?.status()).toBe(200);
-  await expect(page.locator("h1")).toHaveText("Die Netzwerk-App folgt.");
+  await expect(page.locator("h1")).toHaveText("Willkommen");
   expect(response?.headers()["x-robots-tag"]).toContain("noindex");
-  await expectNoAxeViolations(page);
+  await page.goto("http://app.localhost:3100/irgendein/pfad");
+  await expect(page).toHaveURL("http://app.localhost:3100/?next=%2Firgendein%2Fpfad");
 });
 
 test("Interner App-Bereich ist unter der Landing-Domain nicht erreichbar", async ({ page }) => {

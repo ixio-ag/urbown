@@ -240,6 +240,13 @@ select pg_temp.pruefe('M_MA', 'Besuch merken: erster Aufruf', 'true',
   $q$select public.touch_network_visit('00000000-0000-4000-8000-0000000000b1')::text$q$);
 select pg_temp.pruefe('M_MA', 'Besuch merken: innert 30 Min. nicht erneut', 'false',
   $q$select public.touch_network_visit('00000000-0000-4000-8000-0000000000b1')::text$q$);
+update public.memberships set last_visit_at = now() - interval '5 minutes', prev_visit_at = '2026-01-01'
+  where user_id = '00000000-0000-4000-8000-00000000a001' and network_id = '00000000-0000-4000-8000-0000000000b1';
+select pg_temp.pruefe('M_MA', 'Besuch innert 30 Min.: kein neuer Besuch', 'false',
+  $q$select public.touch_network_visit('00000000-0000-4000-8000-0000000000b1')::text$q$);
+select pg_temp.pruefe('M_MA', 'Besuch innert 30 Min.: last_visit_at aktuell, prev_visit_at bleibt', 'true|true',
+  $q$select (last_visit_at > now() - interval '1 minute')::text || '|' || (prev_visit_at = '2026-01-01')::text
+     from public.memberships where user_id = auth.uid() and network_id = '00000000-0000-4000-8000-0000000000b1'$q$);
 update public.memberships set last_visit_at = now() - interval '31 minutes'
   where user_id = '00000000-0000-4000-8000-00000000a001' and network_id = '00000000-0000-4000-8000-0000000000b1';
 select pg_temp.pruefe('M_MA', 'Besuch merken: nach 31 Min. erneut', 'true',
