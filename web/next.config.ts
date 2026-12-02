@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   cacheComponents: true,
+  // Superadmin «Logo & Website»: Titelbild bis 5 MB (UB05 2.10) über eine Server Action
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   partialPrefetching: true,
   // Auslieferung nach Hostname: app.localhost in der Entwicklung zulassen
   allowedDevOrigins: ["app.localhost", "localhost", "127.0.0.1"],
