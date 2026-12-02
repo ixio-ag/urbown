@@ -2,13 +2,23 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
 
+// Logos und Titelbilder der Netzwerke kommen aus dem öffentlichen Speicher (UB05 2.10): lokal Kong, live api.urbown.com
+function originOf(url: string | undefined): string {
+  try {
+    return url ? new URL(url).origin : "";
+  } catch {
+    return "";
+  }
+}
+const storageOrigin = originOf(process.env.SUPABASE_PUBLIC_URL);
+
 // Content-Security-Policy (UB03 Teil C3): nur eigene Quelle, Turnstile von Cloudflare, keine Fremdschriften.
 // 'unsafe-inline' bei Skripten ist nötig, weil die Seiten statisch vorgerendert werden (Nonces gingen nur dynamisch).
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob:${storageOrigin ? ` ${storageOrigin}` : ""}`,
   "font-src 'self'",
   `connect-src 'self'${isDev ? " ws: wss:" : ""} https://challenges.cloudflare.com`,
   "frame-src https://challenges.cloudflare.com",

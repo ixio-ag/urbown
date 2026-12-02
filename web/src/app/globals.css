@@ -159,3 +159,17 @@
   /* h1 in Heros mit Formular (Kontakt), max. 72 px (K2) */
   --text-display-1-form: clamp(2.5rem, 5vw, 4.5rem); --text-display-1-form--line-height: 1.05;
 }
+
+/* ===================================================================================
+   Ergänzungen Block 3 (UB05, App-Shell) – festgehalten in docs/design-ergaenzungen.md.
+   =================================================================================== */
+@layer base {
+  /* App: Fokus nicht hinter der Handy-Kopfzeile (oben) bzw. der Tab-Leiste (unten) verstecken (UB02 9.2) */
+  html:has(.app-shell) {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1rem);
+  }
+  @media (width >= 56.25rem) {
+    html:has(.app-shell) { scroll-padding-top: 1.5rem; scroll-padding-bottom: 1.5rem; }
+  }
+}
