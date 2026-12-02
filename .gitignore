@@ -28,3 +28,7 @@ tests/blob-report/
 # System
 .DS_Store
 Thumbs.db
+
+# Lokale Testkonten (Klartext-Passwörter, nur lokal; erzeugt von docker/scripts/seed-local.sh)
+docker/scripts/TEST-ACCOUNTS.md
+tests/.test-accounts.json
