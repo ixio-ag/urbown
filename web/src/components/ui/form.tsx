@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Icon } from "./icons";
+import { typo } from "./typo";
 
 /*
  * Formularfelder (UB02 8.2). Label oben (immer sichtbar), Hilfetext/Fehler darunter mit aria-describedby.
@@ -26,7 +27,7 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
   return (
     <p id={id} className="flex items-start gap-1.5 text-sm font-medium text-ink">
       <Icon name="alert" size={16} className="mt-px" />
-      <span>{children}</span>
+      <span>{typo(children)}</span>
     </p>
   );
 }

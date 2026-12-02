@@ -10,8 +10,9 @@ export function Nowrap({ children }: { children: ReactNode }) {
   return <span className="whitespace-nowrap">{children}</span>;
 }
 
-// «urbown» als eigenes Wort oder Wortteil (nicht in «urbown.com»), kurze Bindestrich-Wörter mit Zahl («6-stelligen», «2-Faktor»)
-const PATTERN = /(urbown(?!\.com)|\d+-[A-Za-zÄÖÜäöü]+)/g;
+// «urbown» als eigenes Wort oder Wortteil (nicht in «urbown.com»), kurze Bindestrich-Wörter mit Zahl («6-stelligen», «2-Faktor»),
+// «E-Mail»/«E-Mails» (K12; «E-Mail-Adresse» darf nur nach «E-Mail-» umbrechen)
+const PATTERN = /(urbown(?!\.com)|\d+-[A-Za-zÄÖÜäöü]+|\bE-Mails?(?![A-Za-zÄÖÜäöü]))/g;
 
 // Abkürzungen mit Leerschlag nicht trennen: «z. B.», «u. a.», «d. h.» (geschütztes Leerzeichen, Text bleibt gleich)
 const ABBR = /\b(z|u|d)\. (B|a|h)\./g;

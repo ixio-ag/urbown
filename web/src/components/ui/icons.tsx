@@ -6,6 +6,13 @@ import { cn } from "@/lib/cn";
  * Bestand 1:1 aus dem Prototyp (netzwerk-app.html Objekt «P», landing.html Objekt «I» inkl. feed/phone).
  * Ergänzungen im gleichen Stil; wo der Styleguide (UB02-styleguide.html) sie zeigt, mit dessen Pfaden.
  */
+const CLOCK = (
+  <>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 8v4l3 2" />
+  </>
+);
+
 const PATHS = {
   // Prototyp netzwerk-app.html, Objekt P
   home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
@@ -108,12 +115,8 @@ const PATHS = {
     </>
   ),
   text: <path d="M5 6h14M5 12h14M5 18h9" />,
-  status: (
-    <>
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 8v4l3 2" />
-    </>
-  ),
+  // Alias von clock (gleicher Pfad, K16): Status-Beitrag im Prototyp
+  status: CLOCK,
   search: (
     <>
       <circle cx="11" cy="11" r="6" />
@@ -171,12 +174,7 @@ const PATHS = {
       <path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a8.8 8.8 0 0 0 4-1" />
     </>
   ),
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 8v4l3 2" />
-    </>
-  ),
+  clock: CLOCK,
   // Ergänzungen UB02 Abschnitt 6 (neu gezeichnet, gleicher Stil)
   download: (
     <>
@@ -235,7 +233,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 export const ICON_NAMES = Object.keys(PATHS) as IconName[];
-/** In Block 1 neu gezeichnet (nicht im Styleguide UB02), vorläufig freigegeben, Abnahme über die Icon-Tafel in UB05 (K8). */
+/** Icons, die dasselbe Symbol wie ein anderes zeigen (K16). */
+export const ICON_ALIASES: Partial<Record<IconName, IconName>> = { status: "clock" };
+/** Icons aus Block 1, neu gezeichnet; endgültig freigegeben in UB05 (29.11.2026). */
 export const ICONS_REDRAWN: readonly IconName[] = ["download", "edit", "trash", "filter", "location", "calendar-plus", "lock", "external", "crosshair"];
 
 type IconProps = {

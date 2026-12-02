@@ -87,16 +87,19 @@ type HeroProps = {
   aside?: ReactNode;
   /** Zusätzlicher Inhalt unter den Buttons (z. B. Hinweis-Kasten Kontakt). */
   children?: ReactNode;
+  /** Breitere Textspalte (1,8 : 1 statt 1,5 : 1) für lange Titel, damit die h1 bei 1280 px höchstens 4 Zeilen hat (K14). */
+  wide?: boolean;
 };
 
 /** Hero (UB03 6): Text (1,5) + Kasten (1); einspaltig unter 900 px. Weiss, ohne Linie oben. */
-export function Hero({ label, title, lead, actions, aside, children }: HeroProps) {
+export function Hero({ label, title, lead, actions, aside, children, wide = false }: HeroProps) {
   return (
     <section aria-labelledby="seitentitel" className="band bg-white pt-[clamp(3rem,8vw,6.5rem)] pb-[clamp(2.5rem,6vw,4.5rem)]">
       <div
         className={cn(
           "mx-auto grid max-w-site gap-[clamp(2rem,5vw,4.5rem)]",
-          aside ? "items-end lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : "",
+          aside ? "items-end" : "",
+          aside && (wide ? "lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"),
         )}
       >
         <div className="flex min-w-0 flex-col gap-7">

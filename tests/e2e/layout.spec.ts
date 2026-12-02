@@ -78,3 +78,34 @@ test("Tastatur-Durchgang ohne Falle (Startseite, Städte, Kontakt)", async ({ pa
     expect(typeof back).toBe("boolean");
   }
 });
+
+// K12: «E-Mail» bricht nie am Bindestrich um – keine gerenderte Zeile endet mit «E-»
+test("Keine Zeile endet mit «E-» (320–1280 px)", async ({ page }) => {
+  for (const width of [320, 360, 640, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ALL_ROUTES) {
+      await page.goto(path);
+      const breaks = await page.evaluate(() => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+          const text = node.nodeValue ?? "";
+          for (let i = text.indexOf("E-"); i !== -1; i = text.indexOf("E-", i + 1)) {
+            if (i + 2 >= text.length) continue;
+            const rectAt = (k: number) => {
+              const r = document.createRange();
+              r.setStart(node!, k);
+              r.setEnd(node!, k + 1);
+              return r.getClientRects()[0];
+            };
+            const e = rectAt(i);
+            const next = rectAt(i + 2);
+            if (e && next && next.top > e.top + 2) found.push(text.slice(Math.max(0, i - 20), i + 12));
+          }
+        }
+        return found;
+      });
+      expect(breaks, `${path} bei ${width} px`).toEqual([]);
+    }
+  }
+});

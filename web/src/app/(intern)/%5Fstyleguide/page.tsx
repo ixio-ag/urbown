@@ -18,7 +18,7 @@ import {
   VisibilityField,
   describedBy,
 } from "@/components/ui/form";
-import { Icon, ICON_NAMES, ICONS_REDRAWN } from "@/components/ui/icons";
+import { Icon, ICON_ALIASES, ICON_NAMES, ICONS_REDRAWN } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { Segment } from "@/components/ui/segment";
 import { SkipLink } from "@/components/ui/skip-link";
@@ -200,7 +200,7 @@ export default function StyleguidePage() {
             </Card>
           </Section>
 
-          <Section id="icon-tafel" title="Icon-Tafel" intro="Alle Icons in 24 und 48 px. «neu» = in Block 1 neu gezeichnet, Abnahme in UB05 (K8).">
+          <Section id="icon-tafel" title="Icon-Tafel" intro="Alle Icons in 24 und 48 px. «neu» = in Block 1 neu gezeichnet (freigegeben in UB05); «= name» = gleiches Symbol wie name (K16).">
             <Card className="grid grid-cols-2 gap-px bg-line p-px sm:grid-cols-4 lg:grid-cols-6">
               {ICON_NAMES.map((name) => {
                 const redrawn = ICONS_REDRAWN.includes(name);
@@ -210,7 +210,10 @@ export default function StyleguidePage() {
                       <Icon name={name} size={24} />
                       <Icon name={name} size={48} />
                     </div>
-                    <span className="font-mono text-xs">{name}</span>
+                    <span className="font-mono text-xs">
+                      {name}
+                      {ICON_ALIASES[name] ? ` = ${ICON_ALIASES[name]}` : ""}
+                    </span>
                     {redrawn ? <Badge variant="solid">neu</Badge> : <span className="h-5" aria-hidden="true" />}
                   </div>
                 );

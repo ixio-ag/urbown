@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import path from "node:path";
+import { loadAllImages } from "./helpers";
 
 // Abnahme-Bildschirmfotos (UB03 Teil F2): jede Hauptseite ganzseitig in 360, 768 und 1280 px.
 // npm run abnahme → tests/output/abnahme/ (nicht einchecken)
@@ -20,16 +21,9 @@ for (const [name, url] of PAGES) {
     test(`${name} ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(url);
-      // Lazy-Bilder laden: einmal ganz nach unten scrollen
-      await page.evaluate(async () => {
-        for (let y = 0; y < document.body.scrollHeight; y += 600) {
-          window.scrollTo(0, y);
-          await new Promise((r) => setTimeout(r, 80));
-        }
-        window.scrollTo(0, 0);
-      });
       await page.waitForLoadState("load");
-      await page.waitForTimeout(500);
+      // K15: vor der Aufnahme alle Bilder laden und dekodieren, sonst bricht der Test ab
+      await loadAllImages(page);
       await page.screenshot({ path: path.join(OUT, `${name}-${width}.png`), fullPage: true });
     });
   }

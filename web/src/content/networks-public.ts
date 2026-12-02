@@ -1,4 +1,5 @@
-// Netzwerkliste (UB03 3.6). Statisch in Block 1, ab UB05 aus der Datenbank (nur Status «aktiv»).
+// Öffentliche Netzwerkliste auf /netzwerke (UB03 3.6, K13): eine Quelle für Tabelle (ab 680 px) und Kartenliste (darunter).
+// Statisch bis zum Go-Live; danach aus der Datenbank (nur Status «aktiv», UB26).
 export type NetworkRow = {
   city: string;
   network: string;

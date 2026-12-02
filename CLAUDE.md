@@ -17,6 +17,9 @@ Vorrang bei Widerspruch: Auftrag des aktuellen Blocks > UBxx-Datei des Pakets > 
 - Technische Kleinentscheide selbst treffen und in docs/claude-code-uebergabe.md unter «Entscheide» festhalten.
 - Produktentscheide (Texte, Gestaltung, Abläufe, Rechte) nie selbst treffen: Frage an Marc.
 - Am Ende jedes Blocks: Bericht an Marc + docs/claude-code-uebergabe.md aktualisieren.
+- **Einzelnachweis statt Sammelzeile:** Jeder als «erledigt»/«geprüft» gemeldete Punkt braucht einen konkreten Beleg (Test, Abfrage mit Ergebnis, Befehl mit Ausgabe, Commit). Keine pauschalen «alles funktioniert»-Aussagen.
+- Was nur Marc prüfen kann (Portale, Postfach, Kuma, Geräte), wird als **«wartet auf Marc»** markiert, nie als erledigt.
+- Betrieb nach dem Runbook docs/produktions-deployment.md (Schritt · Stand · Beleg). Vorlagen von drivers.one unter docs/vorlagen/ nur lesen.
 
 ## HALT-Regel
 Ohne ausdrückliche Freigabe von Marc im Chat («Freigabe: …») niemals:
@@ -25,12 +28,16 @@ Ohne ausdrückliche Freigabe von Marc im Chat («Freigabe: …») niemals:
 - Datenbank-Migrationen ausserhalb des lokalen Docker-Stacks ausführen,
 - Daten löschen ausserhalb des lokalen Stacks.
 Vor jedem solchen Schritt: anhalten, Plan und Befehle zeigen, auf Freigabe warten.
+**Kosten und DNS** (Exoscale-Instanzen, Volumes, Buckets, Pläne; DNS-Einträge, Nameserver) nie selbst auslösen, auch nicht mit Freigabe: Marc führt sie aus, Claude Code liefert Befehle und prüft danach.
 
 ## Geheimnisse
 - Nie lesen, ausgeben oder öffnen: .env, .env.local, .env.*, docker/.env, *.pem, *.key, secrets/, ~/.ssh, Passwort-Manager-Exporte. Erlaubt sind nur *.env.example mit Platzhaltern.
 - Keine Schlüssel, Passwörter, Tokens oder Server-IPs in Code, Commits, Logs, Tests oder Berichten.
 - Braucht ein Schritt einen Geheimwert: Marc bitten, ihn selbst zu setzen (Proton Pass, Tresor «urbown Infrastruktur»).
+- **Werte von Marc nur über die Zwischenablage-Skripte**, je ein Befehl, z. B. `Get-Clipboard -Raw | tailscale ssh ubuntu@urbown-prod "cd /mnt/data/urbown/docker && sh scripts/prod-env-set.sh NAME"` (auch `put-origin-cert.sh`, `set-basic-auth.sh`). Keine interaktive Sitzung für Eingaben (kein nano/vi, keine offenen Prompts): Eine offene Sitzung hat bei drivers.one Eingaben verschluckt, Windows-Zeilenenden (CR) landeten in Werten.
+- Geheime Werte nie anzeigen: zur Kontrolle nur Länge und Fingerabdruck (SHA-256, erste 12 Zeichen).
 - Gitleaks läuft als Pre-Commit-Hook und in GitHub Actions. Nie mit --no-verify umgehen. Meldet Gitleaks etwas: anhalten und Marc informieren.
+- Hook einmalig je Klon mit scripts/install-hooks.sh einrichten. Einträge in .gitleaks.toml (Allowlist) nur nach echter Prüfung des Werts. Vor Commits mit neuen Dateien die Liste prüfen, nicht blind `git add -A`.
 
 ## Design und Code
 - Nur Tokens aus web/src/app/globals.css (UB02 Abschnitt 4). Keine Hex-Werte, keine bg-[#…], keine text-[…], keine Schatten, keine Verläufe. Sonderwerte in [] nur für Layout-Masse.
@@ -44,7 +51,7 @@ Vor jedem solchen Schritt: anhalten, Plan und Befehle zeigen, auf Freigabe warte
 - Datenbank (ab UB05): nummerierte SQL-Migrationen in supabase/migrations, RLS auf jeder Tabelle, kein ORM, interne Tabellen im Schema private.
 
 ## Ordner
-docker/ (lokaler Stack) · web/ (Next.js) · tests/ (Playwright, axe, Lighthouse) · supabase/migrations/ · docs/ (grundlagen/, claude-code-uebergabe.md, design-ergaenzungen.md)
+docker/ (lokaler Stack, Produktion: Caddyfile.prod, cloud-init, scripts/) · web/ (Next.js) · tests/ (Playwright, axe, Lighthouse, sql/) · supabase/migrations/ · docs/ (grundlagen/, vorlagen/, claude-code-uebergabe.md, design-ergaenzungen.md, produktions-deployment.md)
 
 ## Befehle
 - Stack: docker compose -f docker/compose.yml up -d (Stoppen: down)

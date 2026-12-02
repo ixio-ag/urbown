@@ -87,6 +87,7 @@ export default function StaedtePage() {
   return (
     <>
       <Hero
+        wide
         label="Für Städte, Gemeinden und Ämter"
         title={
           <>
