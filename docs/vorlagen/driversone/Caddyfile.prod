@@ -1,0 +1,89 @@
+# Production Caddyfile — CX19 Version 3. Caddy runs on the host
+# (driversone-prod-zurich, systemd); /etc/caddy/Caddyfile is a symlink to this
+# file in /mnt/data/driversone/docker, so a deploy updates it (then
+# `sudo systemctl reload caddy`). Secrets come from /etc/caddy/caddy.env.
+#
+# Prerequisites (CX19 Schritt 11/12):
+# - Cloudflare Origin Certificate + key placed at the paths below (generated
+#   in the Cloudflare dashboard, SSL/TLS -> Origin Server -> Create Certificate).
+# - Cloudflare TLS mode set to "Full (strict)".
+# - trusted_proxies below kept in sync with https://www.cloudflare.com/ips/.
+{
+	# Cloudflare's IP ranges — Caddy only trusts CF-Connecting-IP from these.
+	# Re-check against https://www.cloudflare.com/ips/ before each deploy;
+	# Cloudflare updates this list occasionally.
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		trusted_proxies_strict
+	}
+}
+
+api.drivers.one {
+	tls /etc/caddy/certs/cloudflare-origin.pem /etc/caddy/certs/cloudflare-origin-key.pem
+
+	# CF-Connecting-IP -> X-Real-IP/X-Forwarded-For, only from the trusted
+	# Cloudflare ranges configured above (Caddy already refuses to honor
+	# this header from anyone else because of trusted_proxies_strict).
+	request_header X-Real-IP {http.request.header.CF-Connecting-IP}
+
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+	}
+
+	# Zugriffsprotokolle höchstens 14 Tage (Datenschutzerklärung, 13.10.2026).
+	log {
+		output file /var/log/caddy/api-access.log {
+			roll_size 50MiB
+			roll_keep 20
+			roll_keep_for 336h
+		}
+		format json
+	}
+}
+
+beta.drivers.one {
+	tls /etc/caddy/certs/cloudflare-origin.pem /etc/caddy/certs/cloudflare-origin-key.pem
+
+	# CX19 Schritt 20 — beta must not be indexed or casually stumbled upon
+	# before launch.
+	header X-Robots-Tag "noindex, nofollow"
+
+	# Public without Basic Auth (Marc, 12.10.2026): store reviewers and new users
+	# must reach the e-mail confirmation (auth callback), the legal pages and the
+	# account-deletion page for Google Play, plus what these pages load
+	# (Next.js assets, favicon, images). Everything else stays behind Basic Auth;
+	# the whole domain stays noindex (header above).
+	# Marc 02.12.2026: App-Links aus Test-Mails – Apple/Google lesen die zwei
+	# Prüfdateien ohne Passwort (öffentliche Inhalte: App-ID und Zertifikat-Fingerabdruck).
+	@public path /auth/callback /auth/callback/* /agb /datenschutz /impressum /konto-loeschen /ticket-bestaetigt /_next/* /favicon.ico /images/* /.well-known/apple-app-site-association /.well-known/assetlinks.json
+	handle @public {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	handle {
+		basic_auth {
+			# bcrypt hash from /etc/caddy/caddy.env (BETA_BASIC_AUTH_HASH, written
+			# on the server with `caddy hash-password`, never in the repo).
+			beta {$BETA_BASIC_AUTH_HASH}
+		}
+
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	# Zugriffsprotokolle höchstens 14 Tage (Datenschutzerklärung, 13.10.2026).
+	log {
+		output file /var/log/caddy/beta-access.log {
+			roll_size 50MiB
+			roll_keep 20
+			roll_keep_for 336h
+		}
+		format json
+	}
+}

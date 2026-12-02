@@ -1,0 +1,65 @@
+#cloud-config
+# CX19 Version 3, Schritt 8 — Zürich main instance first-boot config.
+# NOT applied to any real instance yet. Pass as Exoscale "User Data" when
+# creating the instance.
+#
+# Does two things, both load-bearing for "no public SSH port, ever":
+# 1. Installs Tailscale and joins the tailnet using a short-lived,
+#    single-use auth key generated in CX19 Schritt 3 (tagged, not Marc's
+#    personal account) — the server is reachable over Tailscale from the
+#    moment cloud-init finishes, before any security-group rule for port 22
+#    would even be needed (there never is one).
+# 2. Enables unattended-upgrades for OS security patches (CX19 Schritt 16).
+# 3. Creates the 4 GB swapfile (condition for the Medium size, Anhang A) and
+#    the Docker log limits (Schritt 16) before Docker is installed.
+#
+# TAILSCALE_AUTH_KEY below is a placeholder — replace with the real,
+# freshly generated key immediately before launching the instance (it's
+# single-use and short-lived by design, so there is nothing long-lived to
+# protect in this file once used).
+
+package_update: true
+
+swap:
+  filename: /swapfile
+  size: 4294967296
+  maxsize: 4294967296
+package_upgrade: true
+
+packages:
+  - unattended-upgrades
+  - apt-listchanges
+  - curl
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-driversone.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "5"}}
+  - path: /etc/sysctl.d/90-driversone-swap.conf
+    content: |
+      vm.swappiness=10
+  - path: /etc/apt/apt.conf.d/51unattended-upgrades-driversone
+    content: |
+      // CX19: security patches only, automatic. Full-upgrade (new feature
+      // versions of installed packages) stays manual — only the
+      // Debian/Ubuntu security pocket is auto-applied.
+      Unattended-Upgrade::Allowed-Origins {
+          "${distro_id}:${distro_codename}-security";
+      };
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "false";
+  - path: /etc/apt/apt.conf.d/20auto-upgrades-driversone
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --authkey=TAILSCALE_AUTH_KEY_PLACEHOLDER --ssh --hostname=driversone-prod-zurich
+  - systemctl enable --now unattended-upgrades
+  - sysctl --system

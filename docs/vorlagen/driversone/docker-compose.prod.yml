@@ -1,0 +1,67 @@
+# Production override — CX19 Version 3, in use on driversone-prod-zurich
+# (Exoscale ch-dk-2, Medium) since 19.10.2026.
+#
+# docker/.env on the server sets COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml,
+# so a plain `docker compose up -d` in docker/ uses both files. The logs overlay
+# (docker-compose.logs.yml) comes only with the switch to Large (Schritt 24a).
+#
+# Scope: only the settings that differ from local dev. Internal port bindings
+# (Kong/Postgres/Pooler) are already 127.0.0.1-only in docker-compose.yml
+# (CX19 Schritt 10). Caddy runs on the host (systemd, /etc/caddy/Caddyfile =
+# docker/Caddyfile.prod) and proxies to 127.0.0.1:8000 (Kong) and
+# 127.0.0.1:3000 (web).
+
+networks:
+  default:
+    # Fixed subnet so Kong can trust exactly the gateway address: host Caddy's
+    # connections to 127.0.0.1:8000 arrive in the container from 172.30.0.1.
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1
+
+services:
+  kong:
+    environment:
+      # Cloudflare -> Caddy (host) -> Kong. Kong trusts only the Docker gateway
+      # (= Caddy) and takes the client IP from the X-Forwarded-For value Caddy
+      # sets from CF-Connecting-IP (CX19 Schritt 12). Kong then passes the real
+      # client IP upstream as X-Real-IP.
+      KONG_TRUSTED_IPS: "172.30.0.1/32"
+      KONG_REAL_IP_HEADER: "X-Forwarded-For"
+      KONG_REAL_IP_RECURSIVE: "on"
+
+  auth:
+    environment:
+      # GoTrue's own rate limits (login, OTP) key on this header; Kong sets
+      # X-Real-IP to the real client IP (see kong above). Checked on the server
+      # against the pinned image (CX19 Schritt 12).
+      GOTRUE_RATE_LIMIT_HEADER: "X-Real-IP"
+
+  # Uptime Kuma runs on the Geneva monitor host, not here.
+  uptime-kuma:
+    profiles: ["local-only"]
+
+  web:
+    container_name: driversone-web
+    build:
+      context: ../web
+      secrets:
+        - webenv
+    image: driversone-web:latest
+    restart: unless-stopped
+    # Server-only values (INTERNAL_FUNCTIONS_SECRET) at runtime; NEXT_PUBLIC_*
+    # are already inlined by the build.
+    env_file: ../web/.env.production
+    ports:
+      - 127.0.0.1:3000:3000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/agb').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+secrets:
+  webenv:
+    file: ../web/.env.production
