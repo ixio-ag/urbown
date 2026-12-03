@@ -3,6 +3,8 @@
 Stand: 03.12.2026 · Muster: drivers.one CX19 (`docs/vorlagen/driversone/cx19-produktions-deployment.md`) · Grundlage: `docs/grundlagen/UB05-netzwerke.md` Abschnitte 4–6.
 Jede Zeile braucht einen Beleg (Befehl mit Ergebnis). Was nur Marc prüfen kann, steht als **wartet auf Marc**.
 
+**Getrennt von drivers.one (Entscheid Marc, 03.12.2026):** urbown nutzt keinen Server, keinen Tag und keine Überwachung von drivers.one. Eigene Server `urbown-prod` (Zürich) und `urbown-monitor-geneva` (Genf, Uptime Kuma), eigene Tailscale-Tags `tag:urbown-prod` und `tag:urbown-monitor`, eigenes exo-Profil `urbown2` (Rolle `urbown-provisioning`: Default DENY, Compute ALLOW, Object Storage ALLOW).
+
 **Ziel Block 3:** Die Landingpage läuft auf `staging.urbown.com` (Server `urbown-prod`, Exoscale Zürich) hinter Cloudflare und Caddy, mit Basic-Auth, `noindex` und echtem Mailversand über Resend. Die Netzwerk-App und der Supabase-Stack kommen erst mit UB06 (Block 4) auf den Server.
 
 ## HALT-Punkte
@@ -26,7 +28,8 @@ Claude Code löst nie selbst Kosten oder DNS-Änderungen aus.
 | A2 Gegenprobe Bestand | **erledigt, geprüft** | `curl -sI https://mannheim.urbown.com` → `302` von `server: Apache` (WordPress) auf `https://mannheim.urbown.com/login/…`, **keine** Weiterleitung auf app.urbown.com |
 | A2 Turnstile-Widget «urbown Produktion» (urbown.com, staging.urbown.com, app.urbown.com), Schlüssel in Proton Pass | **erledigt** | Bestätigung Marc 02.12.2026 |
 | A3 Proton Pass, Tresor «urbown Infrastruktur» (u. a. Basic-Auth-Passwort staging) | **erledigt** | Bestätigung Marc 02.12.2026 |
-| A3 Tailscale-Policy: Tag `tag:urbown-prod` (Owner `autogroup:admin`), `autogroup:member` → `tag:urbown-prod`, `tag:urbown-prod` → `tag:driversone-monitor` tcp:3001 | **erledigt** | Bestätigung Marc 02.12.2026; Datei `docs/tailscale-policy.hujson` liefert Marc später |
+| A3 Tailscale-Policy: Tag `tag:urbown-prod` (Owner `autogroup:admin`), `autogroup:member` → `tag:urbown-prod` | **erledigt** | Bestätigung Marc 02.12.2026 |
+| A3b Tailscale-Policy anpassen (Entscheid 03.12.2026): Tag `tag:urbown-monitor` (Owner `autogroup:admin`); `autogroup:member` → `tag:urbown-monitor`; `tag:urbown-prod` → `tag:urbown-monitor` tcp:3001 (Push an Kuma); die Regel `tag:urbown-prod` → `tag:driversone-monitor` **entfernen**; keine Regel zwischen urbown- und drivers.one-Tags | offen | **wartet auf Marc**; Datei `docs/tailscale-policy.hujson` (ohne Geheimnisse) liefert Marc |
 
 ## Vorbereitung F1 (lokal, ohne Server) – Claude Code
 
@@ -49,23 +52,34 @@ Befehle aus `UB05-netzwerke.md` 4.4 (B0–B8). Vorher Preise im Portal prüfen.
 | Schritt | Stand | Beleg (Marc bzw. Claude Code danach) |
 |---|---|---|
 | B0 exo-CLI auf PC06 | **erledigt** (03.12.2026) | `winget install --id Exoscale.CLI` (Herausgeber Exoscale, Quelle github.com/exoscale/cli v1.106.0, SHA-256 von winget geprüft) → `exo version` = `exo 1.106.0 1a538d9d (egoscale v3.1.65)`; nicht konfiguriert |
-| B1 IAM-Rolle `urbown-provisioning`, Schlüssel `urbown-cli-pc06`, `exo`-Profil `urbown` | offen | `exo config show` (Profil urbown aktiv) |
+| B1 IAM-Rolle `urbown-provisioning` (Default DENY, Compute ALLOW, Object Storage ALLOW), Schlüssel, `exo`-Profil **`urbown2`** | erledigt laut Marc (03.12.2026) | **wartet auf Marc:** `exo -A urbown2 config show` |
 | B2 SSH-Schlüssel `urbown-prod` | offen | `exo compute ssh-key list` |
-| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare; 22 Befehle mit `-A urbown`, Cloudflare-Liste vom 03.12.2026 18:38 UTC: 15 × IPv4, 7 × IPv6) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
+| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare; 22 Befehle mit `-A urbown2`, Cloudflare-Liste vom 03.12.2026 18:38 UTC: 15 × IPv4, 7 × IPv6) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
 | B4 Tailscale-Schlüssel (einmalig, 1 Tag, `tag:urbown-prod`) in die Arbeitskopie der cloud-init-Datei | offen | – (nie ins Repository) |
 | B5 Instanz `urbown-prod` (ch-dk-2, **standard.small** 2 GB RAM, Systemdisk **20 GB**, `--public-ip dual`, Label `projekt=urbown`; Entscheid Marc 03.12.2026: klein starten, Medium in UB06) | offen | `exo compute instance show urbown-prod --zone ch-dk-2` |
 | B6 Volume `urbown-prod-data` **10 GB**, angehängt (grösser in UB06) | offen | `exo compute block-storage show …` |
 | B7 Bucket `sos://urbown-backup` (Genf) | **verschoben auf UB06** (Entscheid Marc 03.12.2026) | – |
 | B8 Prüfen: Tailnet `urbown-prod` mit Tag; von aussen 22, 80, 3000, 5432, 8000 zu (IPv4/IPv6) | offen | `tailscale status`; TCP-Tests |
+| B9 Überwachungs-Server `urbown-monitor-geneva` (ch-gva-2, kleinste Instanz `standard.micro`, Systemdisk 10 GB, Label `projekt=urbown`, Tag `tag:urbown-monitor`, eigene Security Group `urbown-monitor-geneva` **ohne** eingehende Regeln; cloud-init `docker/cloud-init-urbown-monitor.yaml` mit eigenem einmaligem Tailscale-Schlüssel) | offen (HALT Kosten) | `exo -A urbown2 compute instance show urbown-monitor-geneva --zone ch-gva-2`; Tailnet zeigt `urbown-monitor-geneva` mit Tag; öffentlich 22/3001 zu |
 
 **Befehle B5/B6 (PowerShell, Marc; Optionen geprüft mit `exo … --help`, CLI 1.106.0):**
 
 ```powershell
-exo -A urbown compute instance create urbown-prod --zone ch-dk-2 --instance-type standard.small --template "Linux Ubuntu 24.04 LTS 64-bit" --disk-size 20 --public-ip dual --security-group urbown-prod-zurich --ssh-key urbown-prod --label projekt=urbown --cloud-init "$env:USERPROFILE\urbown-secrets\cloud-init-urbown.yaml"
-exo -A urbown compute block-storage create urbown-prod-data --zone ch-dk-2 --size 10 --label projekt=urbown
-exo -A urbown compute block-storage attach urbown-prod-data urbown-prod --zone ch-dk-2
-exo -A urbown compute instance show urbown-prod --zone ch-dk-2
+exo -A urbown2 compute instance create urbown-prod --zone ch-dk-2 --instance-type standard.small --template "Linux Ubuntu 24.04 LTS 64-bit" --disk-size 20 --public-ip dual --security-group urbown-prod-zurich --ssh-key urbown-prod --label projekt=urbown --cloud-init "$env:USERPROFILE\urbown-secrets\cloud-init-urbown.yaml"
+exo -A urbown2 compute block-storage create urbown-prod-data --zone ch-dk-2 --size 10 --label projekt=urbown
+exo -A urbown2 compute block-storage attach urbown-prod-data urbown-prod --zone ch-dk-2
+exo -A urbown2 compute instance show urbown-prod --zone ch-dk-2
 ```
+
+**Befehle B9 (Überwachungs-Server Genf, PowerShell, Marc):**
+
+```powershell
+exo -A urbown2 compute security-group create urbown-monitor-geneva --description "urbown-monitor: keine eingehenden Regeln, Zugang nur ueber Tailscale"
+exo -A urbown2 compute instance create urbown-monitor-geneva --zone ch-gva-2 --instance-type standard.micro --template "Linux Ubuntu 24.04 LTS 64-bit" --disk-size 10 --public-ip dual --security-group urbown-monitor-geneva --ssh-key urbown-prod --label projekt=urbown --cloud-init "$env:USERPROFILE\urbown-secrets\cloud-init-urbown-monitor.yaml"
+exo -A urbown2 compute instance show urbown-monitor-geneva --zone ch-gva-2
+```
+
+(Grösse `standard.micro` = kleinste Instanz laut drivers.one-Runbook vom 19.10.2026; vor dem Anlegen mit `exo -A urbown2 compute instance-type list --zone ch-gva-2` bestätigen.)
 
 **Speicher auf Small (2 GB):** 4 GB Swap aus cloud-init. Der Next.js-Build braucht gut 1 GB; `build-web.sh` prüft vor dem Build, dass mindestens 3,5 GB Swap aktiv und RAM + freier Swap ≥ 2 GB sind, und baut mit begrenztem Node-Speicher (`--max-old-space-size=1536`). `health-push.sh` meldet RAM erst unter 200 MB frei (Small), Swap ab 3 GB belegt.
 
@@ -90,7 +104,8 @@ exo -A urbown compute instance show urbown-prod --zone ch-dk-2
 | **S5** Origin-Zertifikat | Marc: Cloudflare → Origin Server, `urbown.com` + `*.urbown.com`, 15 Jahre; `put-origin-cert.sh cert` / `key` | Subject, Ablauf, «Schlüssel passt zum Zertifikat.» | offen |
 | **S6** Web und Caddy | `sh scripts/build-web.sh`; Marc: `set-basic-auth.sh`; `caddy validate`, `systemctl reload caddy` | `healthy`, 0 `.env` im Image, Port 127.0.0.1:3000, `Valid configuration` | offen |
 | **S7** Prüfen von aussen | ohne Passwort 401; mit Passwort alle 11 Routen 200, `/downloads/*` mit Kopfzeilen; `X-Robots-Tag` überall; Server-IP direkt ohne Antwort (IPv4/IPv6); Caddy-Log `client_ip` = echte IP; Kontaktformular → Mail mit `dkim=pass` (**Marc**); Rate-Limit (`ratelimit_test.mjs` mit `BASIC_AUTH`); Lighthouse Start und `/staedte` (FCP/LCP) | Ausgaben hier | offen |
-| **S8** Überwachung | Cron `health-push.sh` alle 5 Min.; Kuma-Monitore «urbown staging» (401), «urbown kurztest» (302, ohne Folgen), «urbown Server» (Push) | `HEALTH_DRY=1` → `up ok,swap_…`; Kuma grün (**wartet auf Marc**) | offen |
+| **S8a** Uptime Kuma auf `urbown-monitor-geneva` | Docker (offizielles Repository), `louislam/uptime-kuma` mit fester Version, nur `127.0.0.1:3001`, Daten unter `/opt/kuma`; im Tailnet per `tailscale serve --bg --tcp 3001 tcp://127.0.0.1:3001`; Admin-Konto mit 2FA legt Marc an | Tailnet `urbown-monitor-geneva:3001` erreichbar, öffentlich 3001 zu (IPv4/IPv6); 2FA aktiv (**wartet auf Marc**) | offen |
+| **S8b** Überwachung | Cron `health-push.sh` auf `urbown-prod` alle 5 Min. (Push über das Tailnet an `urbown-monitor-geneva:3001`); Kuma-Monitore «urbown staging» (401), «urbown kurztest» (302, ohne Folgen), «urbown Server» (Push) | `HEALTH_DRY=1` → `up ok,swap_…`; Kuma grün (**wartet auf Marc**) | offen |
 | **S9** Abschluss | Tabelle mit Belegen, Commit, Bericht | – | offen |
 
 ## Rollback

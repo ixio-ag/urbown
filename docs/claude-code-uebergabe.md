@@ -23,6 +23,8 @@ Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen a
 4. `last_visit_at` bei jedem Besuch, «neu seit Ihrem letzten Besuch» (`prev_visit_at`) höchstens alle 30 Minuten: angenommen.
 5. Phase-A-Ergebnis im Runbook eingetragen.
 6. Kürzel `teilen`, `gesuch`, `gesuche` reserviert (Migration 0013, SQL-Test).
+7. Klein starten: `urbown-prod` als `standard.small` (2 GB, 4 GB Swap), Systemdisk 20 GB, Volume 10 GB, Backup-Bucket erst in UB06 (Runbook, cloud-init, `health-push.sh` RAM 200 MB, `build-web.sh` prüft Swap, Build mit 1,5 GB Node-Speicher).
+8. Getrennt von drivers.one: eigener Überwachungs-Server `urbown-monitor-geneva` (ch-gva-2, `standard.micro`, Tag `tag:urbown-monitor`, Kuma nur 127.0.0.1:3001 + `tailscale serve`), keine Tailscale-Regel zu drivers.one-Tags, exo-Profil `urbown2` in allen Befehlen.
 
 ## Stand Block 2
 

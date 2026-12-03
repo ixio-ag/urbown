@@ -1,0 +1,59 @@
+#cloud-config
+# urbown-monitor-geneva (Exoscale ch-gva-2, kleinste Instanz) – Erststart für Uptime Kuma (UB05 S8).
+# urbown nutzt nichts von drivers.one (Entscheid Marc, 03.12.2026): eigener Server, eigener Tag tag:urbown-monitor.
+# NICHT direkt verwenden: Arbeitskopie nach %USERPROFILE%\urbown-secrets\cloud-init-urbown-monitor.yaml, dort den
+# Platzhalter __TS_AUTHKEY__ durch einen frischen, EINMALIGEN Tailscale-Schlüssel (Ablauf 1 Tag, Tag tag:urbown-monitor,
+# nicht ephemeral) ersetzen. Der Schlüssel kommt nie ins Repository.
+#
+# Was die Datei tut:
+# 1. Tailscale mit Tag tag:urbown-monitor (SSH nur über Tailscale; Security Group ohne eingehende Regeln).
+# 2. OpenSSH: nur Schlüssel, kein Root-Login (Notfallweg).
+# 3. 1-GB-Swap, swappiness 10, Zeitzone UTC, Sicherheitsupdates automatisch, Docker-Logs begrenzt.
+# Uptime Kuma richtet Claude Code in Schritt S8 ein (Docker, nur 127.0.0.1:3001, im Tailnet per tailscale serve).
+
+timezone: UTC
+
+package_update: true
+package_upgrade: true
+
+swap:
+  filename: /swapfile
+  size: 1073741824
+  maxsize: 1073741824
+
+packages:
+  - unattended-upgrades
+  - apt-listchanges
+  - curl
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-urbown.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "5"}}
+  - path: /etc/sysctl.d/90-urbown-swap.conf
+    content: |
+      vm.swappiness=10
+  - path: /etc/apt/apt.conf.d/51unattended-upgrades-urbown
+    content: |
+      // Nur Sicherheitsupdates automatisch; alles andere bleibt manuell.
+      Unattended-Upgrade::Allowed-Origins {
+          "${distro_id}:${distro_codename}-security";
+      };
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "false";
+  - path: /etc/apt/apt.conf.d/20auto-upgrades-urbown
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --authkey=__TS_AUTHKEY__ --ssh --hostname=urbown-monitor-geneva --advertise-tags=tag:urbown-monitor
+  - systemctl reload ssh || systemctl reload sshd || true
+  - systemctl enable --now unattended-upgrades
+  - sysctl --system

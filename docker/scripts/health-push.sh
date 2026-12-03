@@ -1,5 +1,6 @@
 #!/bin/sh
-# Lebenszeichen an Uptime Kuma (Genf), alle 5 Minuten per Cron (UB05 S8, Muster drivers.one):
+# Lebenszeichen an Uptime Kuma auf urbown-monitor-geneva (eigener Server, über das Tailnet, Port 3001), alle 5 Minuten
+# per Cron (UB05 S8b, Muster drivers.one):
 #   */5 * * * * root sh /mnt/data/urbown/docker/scripts/health-push.sh >/dev/null 2>&1
 # Kuma-Push-Monitor «urbown Server»: «up» nur, wenn alle Prüfungen bestehen, sonst «down» mit den Gründen.
 # Prüfungen: Platte / und /mnt/data unter 80 %, freier RAM über 200 MB (standard.small, 2 GB; ab Medium
