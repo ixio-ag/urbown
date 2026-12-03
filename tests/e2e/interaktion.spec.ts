@@ -42,14 +42,19 @@ test("Desktop-Navigation markiert die aktive Seite", async ({ page }) => {
   await expect(nav.getByRole("link", { name: "Preise" })).not.toHaveAttribute("aria-current", "page");
 });
 
-test("Adress-Kasten: Stadtname wird zum Kürzel", async ({ page }) => {
+// Gleiche Regel wie «Neue Stadt anlegen» (gemeinsame Funktion networkSlug, Entscheid Marc 03.12.2026)
+test("Adress-Kasten: Stadtname wird zum Kürzel (ä/ö/ü → ae/oe/ue, ß → ss)", async ({ page }) => {
   await page.goto("/");
   const field = page.getByLabel("Wie heisst Ihre Stadt?");
   const address = page.locator("p[aria-live=polite]", { hasText: "app.urbown.com/" });
   await expect(address).toHaveText("app.urbown.com/ihrestadt");
   await field.fill("Zürich");
-  await expect(address).toHaveText("app.urbown.com/zurich");
-  await expect(page.getByText("Kurzadresse zurich.urbown.com")).toBeVisible();
+  await expect(address).toHaveText("app.urbown.com/zuerich");
+  await expect(page.getByText("Kurzadresse zuerich.urbown.com")).toBeVisible();
+  await field.fill("Bad Säckingen");
+  await expect(address).toHaveText("app.urbown.com/bad-saeckingen");
+  await field.fill("Köln");
+  await expect(address).toHaveText("app.urbown.com/koeln");
   await field.fill("Bad Homburg");
   await expect(address).toHaveText("app.urbown.com/bad-homburg");
   await field.fill("Großenhain");

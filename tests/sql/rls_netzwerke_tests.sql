@@ -256,6 +256,16 @@ select pg_temp.pruefe('M_MA', 'Besuch merken: alter Wert in prev_visit_at', 'tru
 select pg_temp.pruefe('M_HD', 'Besuch merken ohne Zugang', 'false',
   $q$select public.touch_network_visit('00000000-0000-4000-8000-0000000000b3')::text$q$);
 
+-- Reservierte Kürzel (0002, 0013) und Prüffunktion für das Formular
+select pg_temp.pruefe('SA', 'Kürzel reserviert: teilen, gesuch, gesuche, admin, vorlage', 'reserviert,reserviert,reserviert,reserviert,reserviert',
+  $q$select string_agg(public.check_network_slug(s), ',' order by o) from unnest(array['teilen', 'gesuch', 'gesuche', 'admin', 'vorlage']) with ordinality as t(s, o)$q$);
+select pg_temp.pruefe('SA', 'Kürzel: vergeben / frei / ungültig', 'vergeben|frei|ungueltig',
+  $q$select public.check_network_slug('rls-mannheim') || '|' || public.check_network_slug('neue-stadt') || '|' || public.check_network_slug('a--b')$q$);
+select pg_temp.pruefe('M_MA', 'Angriff: Kürzel-Prüfung als Mitglied', 'ERR Kein Zugriff.',
+  $q$select public.check_network_slug('neue-stadt')$q$);
+select pg_temp.pruefe('SA', 'Netzwerk mit reserviertem Kürzel «teilen» anlegen', 'ERR Dieses Kürzel ist reserviert.',
+  $q$insert into public.networks (slug, name, country, currency) values ('teilen', 'X', 'DE', 'EUR') returning 'ok'$q$);
+
 -- Ergebnis ------------------------------------------------------------------------------------------------------------
 -- «ERR» allein = irgendein Fehler (Zugriff verweigert); sonst exakter Vergleich
 alter table r add column ok boolean;

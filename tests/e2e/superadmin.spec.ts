@@ -51,7 +51,7 @@ test("Neue Stadt anlegen, Logo & Website, betreten, aktiv setzen (Klicktest mit 
   await expect(slug).toHaveValue("e2e-teststadt");
   await dialog.getByLabel("Land").selectOption("CH");
   await dialog.getByLabel("E-Mail Stadt-Admin").fill("e2e-stadtadmin@urbown.test");
-  await page.getByRole("button", { name: "Anlegen" }).click();
+  await dialog.getByRole("button", { name: "Anlegen", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Netzwerk angelegt. Jetzt Logo und Website eintragen, dann auf «aktiv» stellen.");
 
   const table = page.getByRole("region", { name: "Netzwerke" });
@@ -68,13 +68,13 @@ test("Neue Stadt anlegen, Logo & Website, betreten, aktiv setzen (Klicktest mit 
   await expect(brand.getByText("Gewählt: logo.png")).toBeVisible();
   await brand.getByLabel("Website").fill("www.e2e-teststadt.ch");
   await brand.getByLabel("Text auf dem Button").fill("Zur Stadt");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await brand.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Logo und Website gespeichert.");
   const seconds = Math.round((Date.now() - start) / 1000);
   console.log(`Klicktest «Neue Stadt anlegen» inkl. Branding: ${seconds} s (automatisiert)`);
   expect(seconds).toBeLessThan(300);
   expect(sql("select website_url || '|' || website_label || '|' || (logo_path like id::text || '/logo-%.png') from networks where slug = 'e2e-teststadt'")).toBe(
-    "https://www.e2e-teststadt.ch/|Zur Stadt|t",
+    "https://www.e2e-teststadt.ch/|Zur Stadt|true",
   );
 
   // Betreten: Dashboard mit Netzwerk-Kopf und Superadmin-Leiste
@@ -105,13 +105,13 @@ test("Netzwerk klonen: ohne Personendaten, Logo-Datei kopiert", async ({ page })
   await dialog.getByLabel("Name").fill("E2E Klon");
   await expect(dialog.getByLabel("Kürzel")).toHaveValue("e2e-klon");
   await dialog.getByLabel("Logo und Website übernehmen").check();
-  await page.getByRole("button", { name: "Klonen" }).click();
+  await dialog.getByRole("button", { name: "Klonen", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Netzwerk app.urbown.com/e2e-klon angelegt (in Vorbereitung).");
   expect(
     sql(
       "select (select count(*) from memberships m where m.network_id = n.id) || '|' || (select count(*) from categories c where c.network_id = n.id) || '|' || (n.logo_path like n.id::text || '/logo-%') || '|' || n.website_label from networks n where n.slug = 'e2e-klon'",
     ),
-  ).toBe("0|15|t|Zur Stadt");
+  ).toBe("0|15|true|Zur Stadt");
 });
 
 test("Handy: Netzwerke als Kartenliste", async ({ page }) => {

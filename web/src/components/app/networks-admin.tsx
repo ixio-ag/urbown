@@ -177,7 +177,8 @@ function SlugField({ source, error, idPrefix }: { source: string; error?: string
         spellCheck={false}
         value={value}
         onChange={(e) => {
-          setTouched(true);
+          // leeres Feld = wieder Vorschlag aus der Stadt
+          setTouched(e.target.value !== "");
           setSlug(e.target.value.toLowerCase());
         }}
         className="font-mono"
@@ -376,7 +377,7 @@ function StatusDialog({ network, onClose, onDone }: DialogProps & { network: Adm
       role="alertdialog"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} autoFocus className="w-full md:w-auto">
+          <Button variant="secondary" onClick={onClose} data-autofocus className="w-full md:w-auto">
             Abbrechen
           </Button>
           <Button

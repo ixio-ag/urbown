@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Input } from "@/components/ui/form";
-import { citySlug } from "@/lib/slug";
+import { networkSlug } from "@/lib/slug";
 import { HeroCard } from "./section";
 
 /** Adress-Kasten mit Live-Eingabe (UB03 3.1): «Wie heisst Ihre Stadt?» → app.urbown.com/kuerzel. */
 export function AddressCard() {
   const [city, setCity] = useState("");
-  const slug = citySlug(city) || "ihrestadt";
+  const slug = networkSlug(city) || "ihrestadt";
 
   return (
     <HeroCard label="Jede Stadt ihr eigenes Netzwerk">

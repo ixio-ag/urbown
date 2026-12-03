@@ -31,7 +31,11 @@ export function Dialog({ open, onClose, title, children, footer, wide, dirty, ro
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // showModal() setzt den Fokus auf das erste Element; gewünschter Start (z. B. «Abbrechen») über data-autofocus
+      el.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
 
@@ -96,7 +100,7 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, text, confirmLa
       describedBy={textId}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} autoFocus className="w-full md:w-auto">
+          <Button variant="secondary" onClick={onClose} data-autofocus className="w-full md:w-auto">
             {cancelLabel}
           </Button>
           <Button
