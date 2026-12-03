@@ -7,6 +7,8 @@ RUN npm ci --no-audit --no-fund
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Build-Speicher begrenzen (Server standard.small mit 2 GB RAM + 4 GB Swap)
+ENV NODE_OPTIONS=--max-old-space-size=1536
 ARG NEXT_PUBLIC_SITE_URL=https://urbown.com
 ARG NEXT_PUBLIC_APP_URL=https://app.urbown.com
 ARG NEXT_PUBLIC_DEMO_URL=https://demo.urbown.com

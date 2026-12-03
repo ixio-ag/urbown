@@ -17,6 +17,13 @@ grep -E '^NEXT_PUBLIC_[A-Z0-9_]+=' "$WEB_ENV" > "$PUBLIC"
 while IFS= read -r line; do export "$line"; done < "$PUBLIC"
 rm -f "$PUBLIC"
 
+# Small (2 GB RAM): Build nur mit Swap (cloud-init 4 GB) und genug freiem Speicher, sonst droht ein OOM-Kill
+SWAP_TOTAL=$(awk '/SwapTotal/ {print int($2/1024)}' /proc/meminfo)
+FREE=$(awk '/MemAvailable/ {a=$2} /SwapFree/ {s=$2} END {print int((a+s)/1024)}' /proc/meminfo)
+[ "$SWAP_TOTAL" -ge 3500 ] || { echo "Abgebrochen: Swap $SWAP_TOTAL MB (erwartet 4 GB aus cloud-init)." >&2; exit 1; }
+[ "$FREE" -ge 2048 ] || { echo "Abgebrochen: RAM + freier Swap nur $FREE MB (mindestens 2 GB für den Build)." >&2; exit 1; }
+echo "Speicher vor dem Build: RAM + freier Swap $FREE MB, Swap $SWAP_TOTAL MB"
+
 LOG=$(mktemp /tmp/urbown-web-build.XXXXXX)
 START=$(date +%s)
 if docker compose -f compose.prod.yml build web >"$LOG" 2>&1; then

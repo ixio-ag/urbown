@@ -2,7 +2,8 @@
 # Lebenszeichen an Uptime Kuma (Genf), alle 5 Minuten per Cron (UB05 S8, Muster drivers.one):
 #   */5 * * * * root sh /mnt/data/urbown/docker/scripts/health-push.sh >/dev/null 2>&1
 # Kuma-Push-Monitor «urbown Server»: «up» nur, wenn alle Prüfungen bestehen, sonst «down» mit den Gründen.
-# Prüfungen: Platte / und /mnt/data unter 80 %, freier RAM über 300 MB, Swap unter 3 GB (Wert in jeder Meldung),
+# Prüfungen: Platte / und /mnt/data unter 80 %, freier RAM über 200 MB (standard.small, 2 GB; ab Medium
+# HEALTH_RAM_MIN_MB=300), Swap unter 3 GB von 4 GB (Wert in jeder Meldung),
 # alle Container laufen und sind nicht unhealthy, Caddy aktiv. Ab UB06 kommen Datenbank, WAL und Backups dazu.
 # Probelauf ohne Meldung an Kuma: HEALTH_DRY=1 sh health-push.sh
 set -u
@@ -13,7 +14,7 @@ FAIL=""
 for m in / /mnt/data; do
   u=$(df --output=pcent "$m" | tail -1 | tr -dc 0-9); [ "$u" -lt 80 ] || FAIL="$FAIL disk${m}_${u}%"
 done
-avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); [ "$avail" -gt 300 ] || FAIL="$FAIL ram_${avail}MB"
+avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); [ "$avail" -gt "${HEALTH_RAM_MIN_MB:-200}" ] || FAIL="$FAIL ram_${avail}MB"
 # Belegter Swap allein ist kein Mangel (Builds schieben Speicher aus): Alarm erst ab 3 GB (Lehre drivers.one 21.10.)
 swap=$(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END {print int((t-f)/1024)}' /proc/meminfo); [ "$swap" -lt 3072 ] || FAIL="$FAIL swap_${swap}MB"
 down=$(docker compose ps --all --format '{{.Service}} {{.State}}' | awk '$2 != "running"' | wc -l); [ "$down" = 0 ] || FAIL="$FAIL container_${down}"

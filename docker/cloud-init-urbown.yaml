@@ -1,5 +1,5 @@
 #cloud-config
-# urbown-prod (Exoscale ch-dk-2, standard.medium) – Erststart (UB05 Phase B, Muster drivers.one CX19 Schritt 8).
+# urbown-prod (Exoscale ch-dk-2, standard.small 2 GB, Systemdisk 20 GB; Medium ab UB06) – Erststart (UB05 Phase B, Muster drivers.one CX19 Schritt 8).
 # NICHT direkt verwenden: Arbeitskopie nach %USERPROFILE%\urbown-secrets\cloud-init-urbown.yaml, dort den
 # Platzhalter __TS_AUTHKEY__ durch einen frischen, EINMALIGEN Tailscale-Schlüssel (Ablauf 1 Tag, Tag tag:urbown-prod,
 # nicht ephemeral) ersetzen. Der Schlüssel kommt nie ins Repository.
@@ -8,7 +8,7 @@
 # 1. Tailscale installieren und mit Tag tag:urbown-prod dem Tailnet beitreten (SSH nur über Tailscale; die Security
 #    Group hat nie eine Regel für Port 22).
 # 2. OpenSSH: nur Schlüssel, kein Root-Login (Notfallweg; Zugang läuft über Tailscale-SSH).
-# 3. 4-GB-Swap, swappiness 10 (Next.js-Build auf Medium), Zeitzone UTC.
+# 3. 4-GB-Swap, swappiness 10 (Next.js-Build auf Small mit 2 GB RAM braucht Swap), Zeitzone UTC.
 # 4. Sicherheitsupdates automatisch (nur der Security-Pocket), Docker-Logs begrenzt (20 MB × 5) – gilt, sobald Docker
 #    installiert ist (Runbook Schritt S2).
 

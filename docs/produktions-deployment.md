@@ -53,10 +53,21 @@ Befehle aus `UB05-netzwerke.md` 4.4 (B0–B8). Vorher Preise im Portal prüfen.
 | B2 SSH-Schlüssel `urbown-prod` | offen | `exo compute ssh-key list` |
 | B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare; 22 Befehle mit `-A urbown`, Cloudflare-Liste vom 03.12.2026 18:38 UTC: 15 × IPv4, 7 × IPv6) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
 | B4 Tailscale-Schlüssel (einmalig, 1 Tag, `tag:urbown-prod`) in die Arbeitskopie der cloud-init-Datei | offen | – (nie ins Repository) |
-| B5 Instanz `urbown-prod` (ch-dk-2, standard.medium, 50 GB, `--public-ip dual`, Label `projekt=urbown`) | offen | `exo compute instance show urbown-prod --zone ch-dk-2` |
-| B6 Volume `urbown-prod-data` 50 GB, angehängt | offen | `exo compute block-storage show …` |
-| B7 Bucket `sos://urbown-backup` (Genf), privat | offen | anonymer Zugriff → 403 |
+| B5 Instanz `urbown-prod` (ch-dk-2, **standard.small** 2 GB RAM, Systemdisk **20 GB**, `--public-ip dual`, Label `projekt=urbown`; Entscheid Marc 03.12.2026: klein starten, Medium in UB06) | offen | `exo compute instance show urbown-prod --zone ch-dk-2` |
+| B6 Volume `urbown-prod-data` **10 GB**, angehängt (grösser in UB06) | offen | `exo compute block-storage show …` |
+| B7 Bucket `sos://urbown-backup` (Genf) | **verschoben auf UB06** (Entscheid Marc 03.12.2026) | – |
 | B8 Prüfen: Tailnet `urbown-prod` mit Tag; von aussen 22, 80, 3000, 5432, 8000 zu (IPv4/IPv6) | offen | `tailscale status`; TCP-Tests |
+
+**Befehle B5/B6 (PowerShell, Marc; Optionen geprüft mit `exo … --help`, CLI 1.106.0):**
+
+```powershell
+exo -A urbown compute instance create urbown-prod --zone ch-dk-2 --instance-type standard.small --template "Linux Ubuntu 24.04 LTS 64-bit" --disk-size 20 --public-ip dual --security-group urbown-prod-zurich --ssh-key urbown-prod --label projekt=urbown --cloud-init "$env:USERPROFILE\urbown-secrets\cloud-init-urbown.yaml"
+exo -A urbown compute block-storage create urbown-prod-data --zone ch-dk-2 --size 10 --label projekt=urbown
+exo -A urbown compute block-storage attach urbown-prod-data urbown-prod --zone ch-dk-2
+exo -A urbown compute instance show urbown-prod --zone ch-dk-2
+```
+
+**Speicher auf Small (2 GB):** 4 GB Swap aus cloud-init. Der Next.js-Build braucht gut 1 GB; `build-web.sh` prüft vor dem Build, dass mindestens 3,5 GB Swap aktiv und RAM + freier Swap ≥ 2 GB sind, und baut mit begrenztem Node-Speicher (`--max-old-space-size=1536`). `health-push.sh` meldet RAM erst unter 200 MB frei (Small), Swap ab 3 GB belegt.
 
 ## Phase C – DNS (Marc, HALT DNS)
 
