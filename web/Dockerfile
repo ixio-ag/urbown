@@ -1,10 +1,10 @@
 # urbown web – Next.js-Standalone-Build (Profil «prod» im lokalen Stack, später Server)
-FROM node:24-bookworm-slim AS deps
+FROM node:25-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:24-bookworm-slim AS build
+FROM node:25-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 # Build-Speicher begrenzen (Server standard.small mit 2 GB RAM + 4 GB Swap)
@@ -23,7 +23,7 @@ COPY . .
 RUN find . -path ./node_modules -prune -o -name ".env*" ! -name "*.example" -print | grep . && { echo "Abbruch: .env-Datei im Build-Kontext" >&2; exit 1; } || true
 RUN npm run build && rm -f .next/standalone/.env .next/standalone/.env.*
 
-FROM node:24-bookworm-slim AS run
+FROM node:25-bookworm-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
