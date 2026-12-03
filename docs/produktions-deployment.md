@@ -20,13 +20,13 @@ Claude Code löst nie selbst Kosten oder DNS-Änderungen aus.
 
 | Schritt | Stand | Beleg |
 |---|---|---|
-| A1 Resend-Domain urbown.com, Region Irland, 3 DNS-Einträge, Tracking aus, API-Schlüssel | erledigt laut Marc (02.12.2026) | **wartet auf Marc:** Screenshot «Verified», Region `eu-west-1` |
-| A2 Cloudflare: SSL «Full (strict)», Always HTTPS, TLS ≥ 1.2 | erledigt laut Marc | **wartet auf Marc:** Bestätigung im Dashboard |
+| A1 Resend-Domain urbown.com, Region Irland, DNS-Einträge, Tracking aus, API-Schlüssel | **erledigt** | Bestätigung Marc 02.12.2026: verifiziert, Region Irland, Einträge `send` und `resend._domainkey` (laut Marc auch CNAME `rsend`), Open/Click Tracking aus, API-Schlüssel `urbown-staging` in Proton Pass |
+| A2 Cloudflare: SSL «Full (strict)», Always HTTPS | **erledigt** | Bestätigung Marc 02.12.2026 |
 | A2 Weiterleitungsregel «Kurzadressen → app» + Eintrag `kurztest` (AAAA `100::`, Proxy an) | **erledigt, geprüft** | 02.12.2026 18:53 UTC, `curl -sI https://kurztest.urbown.com/irgendwas` → `HTTP/1.1 302 Found`, `Location: https://app.urbown.com/kurztest`, `Server: cloudflare` |
 | A2 Gegenprobe Bestand | **erledigt, geprüft** | `curl -sI https://mannheim.urbown.com` → `302` von `server: Apache` (WordPress) auf `https://mannheim.urbown.com/login/…`, **keine** Weiterleitung auf app.urbown.com |
-| A2 Turnstile-Widget «urbown» (urbown.com, staging, app), Schlüssel in Proton Pass | erledigt laut Marc | **wartet auf Marc** |
-| A3 Proton Pass, Tresor «urbown Infrastruktur» (Einträge angelegt) | erledigt laut Marc | **wartet auf Marc** |
-| A3 Tailscale-Policy `tag:urbown-prod` (Marcs PC → :22, Server → Kuma :3001, keine Verbindung zu drivers.one) | erledigt laut Marc | **wartet auf Marc:** Datei `docs/tailscale-policy.hujson` ins Repository (ohne Geheimnisse) |
+| A2 Turnstile-Widget «urbown Produktion» (urbown.com, staging.urbown.com, app.urbown.com), Schlüssel in Proton Pass | **erledigt** | Bestätigung Marc 02.12.2026 |
+| A3 Proton Pass, Tresor «urbown Infrastruktur» (u. a. Basic-Auth-Passwort staging) | **erledigt** | Bestätigung Marc 02.12.2026 |
+| A3 Tailscale-Policy: Tag `tag:urbown-prod` (Owner `autogroup:admin`), `autogroup:member` → `tag:urbown-prod`, `tag:urbown-prod` → `tag:driversone-monitor` tcp:3001 | **erledigt** | Bestätigung Marc 02.12.2026; Datei `docs/tailscale-policy.hujson` liefert Marc später |
 
 ## Vorbereitung F1 (lokal, ohne Server) – Claude Code
 
@@ -48,9 +48,10 @@ Befehle aus `UB05-netzwerke.md` 4.4 (B0–B8). Vorher Preise im Portal prüfen.
 
 | Schritt | Stand | Beleg (Marc bzw. Claude Code danach) |
 |---|---|---|
+| B0 exo-CLI auf PC06 | **erledigt** (03.12.2026) | `winget install --id Exoscale.CLI` (Herausgeber Exoscale, Quelle github.com/exoscale/cli v1.106.0, SHA-256 von winget geprüft) → `exo version` = `exo 1.106.0 1a538d9d (egoscale v3.1.65)`; nicht konfiguriert |
 | B1 IAM-Rolle `urbown-provisioning`, Schlüssel `urbown-cli-pc06`, `exo`-Profil `urbown` | offen | `exo config show` (Profil urbown aktiv) |
 | B2 SSH-Schlüssel `urbown-prod` | offen | `exo compute ssh-key list` |
-| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
+| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare; 22 Befehle mit `-A urbown`, Cloudflare-Liste vom 03.12.2026 18:38 UTC: 15 × IPv4, 7 × IPv6) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
 | B4 Tailscale-Schlüssel (einmalig, 1 Tag, `tag:urbown-prod`) in die Arbeitskopie der cloud-init-Datei | offen | – (nie ins Repository) |
 | B5 Instanz `urbown-prod` (ch-dk-2, standard.medium, 50 GB, `--public-ip dual`, Label `projekt=urbown`) | offen | `exo compute instance show urbown-prod --zone ch-dk-2` |
 | B6 Volume `urbown-prod-data` 50 GB, angehängt | offen | `exo compute block-storage show …` |

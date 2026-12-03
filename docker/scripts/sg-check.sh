@@ -1,6 +1,6 @@
 #!/bin/sh
 # Abgleich der Security Group urbown-prod-zurich mit den Cloudflare-Bereichen (UB05 Phase B3, Muster drivers.one).
-# Läuft auf Marcs PC (Git Bash) mit der exo-CLI (Profil «urbown»), ändert nichts.
+# Läuft auf Marcs PC (Git Bash) mit der exo-CLI, Profil «urbown» (-A urbown, anders: EXO_ACCOUNT=…), ändert nichts.
 #   sh docker/scripts/sg-check.sh                    liest die Gruppe mit exo
 #   SG_JSON=datei.json sh docker/scripts/sg-check.sh  Probelauf mit gespeicherter Ausgabe von
 #                                                     exo compute security-group show urbown-prod-zurich -O json
@@ -17,7 +17,7 @@ curl -fsS -m 15 https://www.cloudflare.com/ips-v6 >> "$TMP/cf"
 if [ -n "${SG_JSON:-}" ]; then
   cp "$SG_JSON" "$TMP/sg.json"
 else
-  exo compute security-group show "$SG" -O json > "$TMP/sg.json"
+  exo -A "${EXO_ACCOUNT:-urbown}" compute security-group show "$SG" -O json > "$TMP/sg.json"
 fi
 
 node - "$TMP/cf" "$TMP/sg.json" <<'EOF'
