@@ -2,7 +2,29 @@
 
 Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen an Marc.
 
-## Stand
+## Stand Block 3 (UB05) – in Arbeit, HALT Exoscale (03.12.2026)
+
+| Teil | Inhalt | Status | Beleg |
+|---|---|---|---|
+| Vorab | Vorlagen drivers.one nach `docs/vorlagen/` | ✅ | `97a1d39` (HTTPS-Klon, gelesen, Gitleaks 0, IPs ersetzt, Klon gelöscht) |
+| A | K12–K17 | ✅ | `21fe57a` |
+| B | Datenmodell, RLS, Schutz-Trigger, Seed | ✅ | `4791d35`, `cb491f6` (0013); `sh tests/sql/run.sh` → 116 PASS / 0 FAIL |
+| C | Adressen, Login, Weiterleitung, Zugang | ✅ | `a4d76b3` |
+| D | App-Shell | ✅ | `484616f` |
+| E | Superadmin «Netzwerke» | ✅ | `3a3d452`, `cb491f6`; Edge Functions 21/21, Superadmin-Tests 3/3, Playwright gesamt 65/65 |
+| F1 | Deployment-Vorbereitung (lokal) | ✅ | `f3d2109`; Runbook `docs/produktions-deployment.md` mit Belegen |
+| F2/F3 | Server, Staging | ⏸ HALT – wartet auf Phase B/C (Marc) und «Weiter mit F2» | – |
+| G | Tests, Lighthouse, Abnahme-Material, Bericht | offen | – |
+
+**Antworten und Entscheide Marc (03.12.2026)**
+1. Kürzel-Vorschlag «ä/ö/ü» → «ae/oe/ue», «ß» → «ss» gilt überall: eine Funktion `networkSlug()` (`web/src/lib/slug.ts`) für Adress-Kasten und «Neue Stadt anlegen», Test `interaktion.spec.ts` (Zürich → `zuerich`, Bad Säckingen → `bad-saeckingen`, Köln → `koeln`).
+2. Titel vorläufig: Login ohne bekannte Stadt «Das Netzwerk Ihrer Innenstadt», «Noch kein Netzwerk», «Kein Zugang» (bzw. h1 «Dieses Netzwerk ist nicht verfügbar»); endgültige Texte in UB06.
+3. **Abweichung (angenommen):** «Kein Zugang» liefert echten Status 404, den Inhalt zeigt Next 16.4 mit `cacheComponents` aber nur mit JavaScript (vorgerenderte Seite mit `notFound()` → Fehlergerüst, Inhalt im Browser). Das Kontaktformular der Landingpage funktioniert ohne JavaScript weiter (Test «ohne JavaScript» grün, Landing-Routen bleiben statisch ○). Prüfung in UB06.
+4. `last_visit_at` bei jedem Besuch, «neu seit Ihrem letzten Besuch» (`prev_visit_at`) höchstens alle 30 Minuten: angenommen.
+5. Phase-A-Ergebnis im Runbook eingetragen.
+6. Kürzel `teilen`, `gesuch`, `gesuche` reserviert (Migration 0013, SQL-Test).
+
+## Stand Block 2
 
 **Block 2 (UB04) abgeschlossen am 26.11.2026** – Bericht unten im Abschnitt «Bericht Block 2». Block 1 (UB03) abgeschlossen am 20.11.2026, abgenommen mit Korrekturen am 26.11.2026.
 
@@ -186,11 +208,26 @@ Technische Kleinentscheide von Claude Code (Produktentscheide trifft Marc).
 | 21 | 26.11.2026 | Kopfzeilen `/downloads/*` in `next.config` (Content-Disposition, Cache-Control, noindex der Vorlagen); noindex des Infopakets setzt `proxy.ts` zur Laufzeit, solange `SITE_INDEXABLE` nicht `true` ist. | `headers()` wird beim Build ausgewertet, `SITE_INDEXABLE` gilt zur Laufzeit. Geprüft: mit `SITE_INDEXABLE=true` hat das Infopaket kein noindex, die Vorlagen schon. |
 | 22 | 26.11.2026 | Icon-Tafel als Abschnitt im Styleguide, Bild über das Playwright-Projekt `abnahme` (Port 3103). | Eine Quelle für Styleguide und Abnahme-Bild, kein eigenes Render-Skript. |
 | 23 | 26.11.2026 | Grundlagen von Marc (Master 8.4, UB04-Dateien, Downloads inkl. `infopaket-quelle/`) unverändert eingecheckt (Commit `d02cddd`). | Die Quelle des Infopakets soll im Repository liegen (Master, UB04 C5). |
+| 24 | 02.12.2026 | Vorlagen drivers.one per HTTPS-Klon (Freigabe Marc), Server-/Tailnet-/Client-IPs im Runbook durch Platzhalter ersetzt. | SSH-Klon scheiterte (Host-Schlüssel); keine Server-IPs im Repository. |
+| 25 | 02.12.2026 | `migrate-local.sh` führt `private.schema_migrations`, jede Datei in einer Transaktion. | Mehrfach lauffähig; leere DB geprüft (Reset + 11 bzw. 13 Migrationen). |
+| 26 | 02.12.2026 | Schutz-Trigger laufen als aufrufende Rolle (`private.is_privileged()` = nicht anon/authenticated), Nachschlagen über kleine `security definer`-Hilfen; Policies rufen nur `security definer`-Funktionen in `private` (keine gegenseitige RLS-Rekursion). | Service-Rolle, Migrationen und RPCs sind ausgenommen, API-Rollen nie. |
+| 27 | 02.12.2026 | Weiches Löschen über `public.soft_delete_content(tabelle, id)` (Tabellen aus `private.content_tables`). | PostgreSQL prüft beim UPDATE auch die neue Zeile gegen die Lese-Policy; gelöschte Inhalte sind unlesbar. |
+| 28 | 02.12.2026 | `TRUNCATE`, `REFERENCES`, `TRIGGER` für anon/authenticated entzogen (0011). | Supabase-Standardrechte enthalten TRUNCATE (umgeht RLS). |
+| 29 | 02.12.2026 | Zugang und Weiterleitung der App entscheidet `proxy.ts` vor dem Rendern (Sitzung auffrischen, `my_networks`); Seiten lesen über RLS. | `cacheComponents`: Seiten mit Sitzung streamen in `Suspense`, dort gäbe es keine echten 302/404. |
+| 30 | 02.12.2026 | «Kein Zugang»: `proxy.ts` → `/app-intern/kein-zugang` (`notFound()`), Inhalt in `app-intern/not-found.tsx`; Status 404, Inhalt nur mit JavaScript (Abweichung, von Marc angenommen). | Eine host-abhängige Root-404 hätte alle Landing-Seiten dynamisch gemacht und das Kontaktformular ohne JavaScript gebrochen. |
+| 31 | 02.12.2026 | Die Web-App spricht nur serverseitig mit Supabase (`SUPABASE_URL`, `SUPABASE_ANON_KEY`); Logos lädt der Browser aus dem öffentlichen Speicher (`SUPABASE_PUBLIC_URL`, in `img-src` der CSP). Lokal setzt `docker/scripts/link-web-env.sh` die Werte ohne Anzeige. | Kein Supabase-Client im Browser, kein Schlüssel im JavaScript. |
+| 32 | 02.12.2026 | Testkonten nur über `seed-local.sh` (bricht auf Servern ab); Passwörter zufällig in `docker/scripts/TEST-ACCOUNTS.md` und `tests/.test-accounts.json` (beide gitignoriert). | Playwright braucht die Passwörter, ohne dass sie angezeigt werden. |
+| 33 | 02.12.2026 | Edge Functions `create-network`/`clone-network` ohne Fremdpakete (nur `fetch` gegen Kong); Datenbank-Arbeit je Vorgang in EINER Funktion (`admin_create_network`, `admin_clone_network`), ein neu angelegtes Konto wird bei Fehler wieder gelöscht. | Eine Transaktion; Konto-Anlage über GoTrue liegt ausserhalb der DB. |
+| 34 | 02.12.2026 | Neues Admin-Konto: GoTrue legt intern einen zufälligen Passwort-Hash an; Anmeldung per Passwort ist nicht möglich (Test: leer und geraten → 400). | Entspricht «ohne Passwort»; erster Login über Code (UB06). |
+| 35 | 03.12.2026 | Bestätigungsdialoge setzen den Startfokus über `data-autofocus` nach `showModal()`. | Reacts `autoFocus` greift vor `showModal()`, das den Fokus auf «Schliessen» setzt (UB02 8.11 verlangt «Abbrechen»). |
+| 36 | 03.12.2026 | Server Actions bis 6 MB (`experimental.serverActions.bodySizeLimit`). | Titelbild bis 5 MB (UB05 2.10). |
+| 37 | 03.12.2026 | Produktion Block 3: eigene `docker/compose.prod.yml` nur mit dem Web-Container (Projekt `urbown`), öffentliche Werte als Build-Argumente aus `web/.env.production`, Server-Werte nur zur Laufzeit (`env_file`). | Supabase-Stack kommt erst mit UB06; keine Geheimnisse im Image. |
+| 38 | 03.12.2026 | Rate-Limit Kontaktformular nur über `X-Real-IP` (setzt Caddy aus `client_ip`); `X-Forwarded-For` wird ignoriert. | Ein Browser kann `X-Forwarded-For` selbst setzen (Test: 6 Versuche mit wechselndem Wert → 6. abgewiesen). |
 
 ## Offene Fragen an Marc
 
-Siehe «Bericht Block 2», Punkt 5.
+Keine offenen Produktfragen (Antworten vom 03.12.2026 oben eingearbeitet).
 
-## Nächster Block
+## Nächster Schritt
 
-UB05 – Abnahme Block 2 + Netzwerke in einer App (Master Abschnitt 6).
+HALT – Exoscale: Phase B und C (`UB05-netzwerke.md` 4.4, 4.5) durch Marc, danach «Weiter mit F2».
