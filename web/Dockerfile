@@ -17,7 +17,9 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# Keine .env-Datei im Build (Lehre drivers.one: Next.js kopiert sie sonst nach .next/standalone)
+RUN find . -path ./node_modules -prune -o -name ".env*" ! -name "*.example" -print | grep . && { echo "Abbruch: .env-Datei im Build-Kontext" >&2; exit 1; } || true
+RUN npm run build && rm -f .next/standalone/.env .next/standalone/.env.*
 
 FROM node:24-bookworm-slim AS run
 WORKDIR /app
@@ -29,6 +31,8 @@ RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nod
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=build --chown=nextjs:nodejs /app/public ./public
+# Prüfung: 0 .env-Dateien im Image
+RUN test "$(find /app -name ".env*" ! -name "*.example" | wc -l)" = 0 || { echo "Abbruch: .env im Image" >&2; exit 1; }
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server.js"]

@@ -21,10 +21,13 @@ export type ContactState = {
   nonce?: number;
 };
 
+/**
+ * Echte IP nur aus X-Real-IP: Caddy setzt sie aus client_ip (Cloudflare CF-Connecting-IP, nur von trusted_proxies)
+ * und überschreibt einen mitgeschickten Wert. X-Forwarded-For kann der Browser selbst setzen und wird ignoriert.
+ * Lokal ohne Caddy fehlt der Header: alle teilen sich einen Zähler.
+ */
 function clientIp(h: Headers): string {
-  const fwd = h.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return h.get("x-real-ip") ?? "";
+  return (h.get("x-real-ip") ?? "").trim();
 }
 
 function formatZurich(date: Date): string {

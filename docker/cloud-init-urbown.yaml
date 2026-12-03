@@ -1,0 +1,61 @@
+#cloud-config
+# urbown-prod (Exoscale ch-dk-2, standard.medium) – Erststart (UB05 Phase B, Muster drivers.one CX19 Schritt 8).
+# NICHT direkt verwenden: Arbeitskopie nach %USERPROFILE%\urbown-secrets\cloud-init-urbown.yaml, dort den
+# Platzhalter __TS_AUTHKEY__ durch einen frischen, EINMALIGEN Tailscale-Schlüssel (Ablauf 1 Tag, Tag tag:urbown-prod,
+# nicht ephemeral) ersetzen. Der Schlüssel kommt nie ins Repository.
+#
+# Was die Datei tut:
+# 1. Tailscale installieren und mit Tag tag:urbown-prod dem Tailnet beitreten (SSH nur über Tailscale; die Security
+#    Group hat nie eine Regel für Port 22).
+# 2. OpenSSH: nur Schlüssel, kein Root-Login (Notfallweg; Zugang läuft über Tailscale-SSH).
+# 3. 4-GB-Swap, swappiness 10 (Next.js-Build auf Medium), Zeitzone UTC.
+# 4. Sicherheitsupdates automatisch (nur der Security-Pocket), Docker-Logs begrenzt (20 MB × 5) – gilt, sobald Docker
+#    installiert ist (Runbook Schritt S2).
+
+timezone: UTC
+
+package_update: true
+package_upgrade: true
+
+swap:
+  filename: /swapfile
+  size: 4294967296
+  maxsize: 4294967296
+
+packages:
+  - unattended-upgrades
+  - apt-listchanges
+  - curl
+  - git
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-urbown.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "5"}}
+  - path: /etc/sysctl.d/90-urbown-swap.conf
+    content: |
+      vm.swappiness=10
+  - path: /etc/apt/apt.conf.d/51unattended-upgrades-urbown
+    content: |
+      // Nur Sicherheitsupdates automatisch; alles andere bleibt manuell (Runbook «Updates»).
+      Unattended-Upgrade::Allowed-Origins {
+          "${distro_id}:${distro_codename}-security";
+      };
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "false";
+  - path: /etc/apt/apt.conf.d/20auto-upgrades-urbown
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --authkey=__TS_AUTHKEY__ --ssh --hostname=urbown-prod --advertise-tags=tag:urbown-prod
+  - systemctl reload ssh || systemctl reload sshd || true
+  - systemctl enable --now unattended-upgrades
+  - sysctl --system

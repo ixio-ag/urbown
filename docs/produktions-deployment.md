@@ -1,0 +1,96 @@
+# urbown – Produktions-Deployment (Runbook)
+
+Stand: 03.12.2026 · Muster: drivers.one CX19 (`docs/vorlagen/driversone/cx19-produktions-deployment.md`) · Grundlage: `docs/grundlagen/UB05-netzwerke.md` Abschnitte 4–6.
+Jede Zeile braucht einen Beleg (Befehl mit Ergebnis). Was nur Marc prüfen kann, steht als **wartet auf Marc**.
+
+**Ziel Block 3:** Die Landingpage läuft auf `staging.urbown.com` (Server `urbown-prod`, Exoscale Zürich) hinter Cloudflare und Caddy, mit Basic-Auth, `noindex` und echtem Mailversand über Resend. Die Netzwerk-App und der Supabase-Stack kommen erst mit UB06 (Block 4) auf den Server.
+
+## HALT-Punkte
+
+| HALT | Was | Wer führt aus |
+|---|---|---|
+| **Kosten** | Exoscale: Instanz, Volume, Bucket (Phase B) | Marc (`exo`), nach Preisprüfung im Portal |
+| **DNS** | Cloudflare: `staging`, `app`, `api` → Server (Phase C) | Marc |
+| **Server** | jeder Schritt S1–S9 | Claude Code über Tailscale-SSH, nur nach «Freigabe: …» je Schritt |
+| **Werte** | Schlüssel, Passwörter, Zertifikate | Marc per Zwischenablage-Skript (nie Chat, nie Repository) |
+
+Claude Code löst nie selbst Kosten oder DNS-Änderungen aus.
+
+## Phase A – Resend, Cloudflare, Turnstile, Proton Pass, Tailscale (Marc)
+
+| Schritt | Stand | Beleg |
+|---|---|---|
+| A1 Resend-Domain urbown.com, Region Irland, 3 DNS-Einträge, Tracking aus, API-Schlüssel | erledigt laut Marc (02.12.2026) | **wartet auf Marc:** Screenshot «Verified», Region `eu-west-1` |
+| A2 Cloudflare: SSL «Full (strict)», Always HTTPS, TLS ≥ 1.2 | erledigt laut Marc | **wartet auf Marc:** Bestätigung im Dashboard |
+| A2 Weiterleitungsregel «Kurzadressen → app» + Eintrag `kurztest` (AAAA `100::`, Proxy an) | **erledigt, geprüft** | 02.12.2026 18:53 UTC, `curl -sI https://kurztest.urbown.com/irgendwas` → `HTTP/1.1 302 Found`, `Location: https://app.urbown.com/kurztest`, `Server: cloudflare` |
+| A2 Gegenprobe Bestand | **erledigt, geprüft** | `curl -sI https://mannheim.urbown.com` → `302` von `server: Apache` (WordPress) auf `https://mannheim.urbown.com/login/…`, **keine** Weiterleitung auf app.urbown.com |
+| A2 Turnstile-Widget «urbown» (urbown.com, staging, app), Schlüssel in Proton Pass | erledigt laut Marc | **wartet auf Marc** |
+| A3 Proton Pass, Tresor «urbown Infrastruktur» (Einträge angelegt) | erledigt laut Marc | **wartet auf Marc** |
+| A3 Tailscale-Policy `tag:urbown-prod` (Marcs PC → :22, Server → Kuma :3001, keine Verbindung zu drivers.one) | erledigt laut Marc | **wartet auf Marc:** Datei `docs/tailscale-policy.hujson` ins Repository (ohne Geheimnisse) |
+
+## Vorbereitung F1 (lokal, ohne Server) – Claude Code
+
+| Schritt | Stand | Beleg |
+|---|---|---|
+| cloud-init `docker/cloud-init-urbown.yaml` | erledigt | `#cloud-config`, Tailscale mit Platzhalter `__TS_AUTHKEY__` und `--advertise-tags=tag:urbown-prod`, `sshd` nur Schlüssel/kein Root, Swap 4 GB, `swappiness` 10, UTC, unattended-upgrades (nur Security), Docker-Logs 20 MB × 5; 0 Tabs, 0 × `tskey-` (grep). Schema-Prüfung: `cloud-init status --long` auf der Instanz (S1) |
+| Skripte `docker/scripts/` | erledigt, lokal getestet | `sh tests/scripts/server_scripts_tests.sh` (Ubuntu 24.04): Syntax aller Skripte; `prod-env-init` (600, kein Überschreiben); `prod-env-set` mit echter CR-LF-Eingabe (Wert exakt, kein CR laut `od -c`, Ausgabe nur Länge/Fingerabdruck), lehnt Secret in `NEXT_PUBLIC_*`, Turnstile-Secret ≠ 35 Zeichen, Resend ohne `re_` und leere Werte ab; `put-origin-cert` (Subject/Ablauf, Schlüssel passt, 640 root:caddy, ungültiger Inhalt abgelehnt); `sg-check` mit gespeicherter Gruppe (15 × IPv4, 7 × IPv6, 0 fehlend/zusätzlich; Port 22 erkannt) |
+| `deploy-push.sh` | erledigt | Probelauf `DEPLOY_DRY=1` (siehe Übergabe, Abschnitt Bericht) |
+| `set-basic-auth.sh`, `health-push.sh` | erledigt, Syntax geprüft | Ausführung erst auf dem Server (S6, S8) |
+| `docker/Caddyfile.prod` | erledigt | `caddy validate` (caddy:2.10.2, Wegwerf-Zertifikat, Hash aus Zufallswert) → `Valid configuration`; `trusted_proxies` = Cloudflare (Stand 03.12.2026), `client_ip_headers CF-Connecting-IP`, `header_up X-Real-IP {client_ip}`, Basic-Auth `{$STAGING_BASIC_AUTH_HASH}`, `X-Robots-Tag`, JSON-Log 14 Tage; `app`/`api` auskommentiert |
+| Web-Container Produktion (`docker/compose.prod.yml`) | erledigt, lokal geprüft | Build 56 s, `find /app -name ".env*"` im Image → **0** (obwohl `web/.env.local` und eine Test-`.env.production` im Ordner lagen); `docker port urbown-web` → `3000/tcp -> 127.0.0.1:3000`; Healthcheck `healthy`; `GET 127.0.0.1:3000/` → 200 |
+| Rate-Limit nur über `X-Real-IP` | erledigt, getestet | `node tests/scripts/ratelimit_test.mjs http://127.0.0.1:3000`: Versuche 1–6 mit gleicher `X-Real-IP` und jedes Mal anderem `X-Forwarded-For` → ok, ok, ok, ok, ok, **Limit**; Versuch 7 mit anderer `X-Real-IP` → ok |
+
+**HALT – Exoscale (Phase B).** Weiter erst nach Marcs «Weiter mit F2».
+
+## Phase B – Exoscale (Marc, HALT Kosten)
+
+Befehle aus `UB05-netzwerke.md` 4.4 (B0–B8). Vorher Preise im Portal prüfen.
+
+| Schritt | Stand | Beleg (Marc bzw. Claude Code danach) |
+|---|---|---|
+| B1 IAM-Rolle `urbown-provisioning`, Schlüssel `urbown-cli-pc06`, `exo`-Profil `urbown` | offen | `exo config show` (Profil urbown aktiv) |
+| B2 SSH-Schlüssel `urbown-prod` | offen | `exo compute ssh-key list` |
+| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
+| B4 Tailscale-Schlüssel (einmalig, 1 Tag, `tag:urbown-prod`) in die Arbeitskopie der cloud-init-Datei | offen | – (nie ins Repository) |
+| B5 Instanz `urbown-prod` (ch-dk-2, standard.medium, 50 GB, `--public-ip dual`, Label `projekt=urbown`) | offen | `exo compute instance show urbown-prod --zone ch-dk-2` |
+| B6 Volume `urbown-prod-data` 50 GB, angehängt | offen | `exo compute block-storage show …` |
+| B7 Bucket `sos://urbown-backup` (Genf), privat | offen | anonymer Zugriff → 403 |
+| B8 Prüfen: Tailnet `urbown-prod` mit Tag; von aussen 22, 80, 3000, 5432, 8000 zu (IPv4/IPv6) | offen | `tailscale status`; TCP-Tests |
+
+## Phase C – DNS (Marc, HALT DNS)
+
+`staging`, `app`, `api` je A + AAAA auf `urbown-prod`, **Proxy an**. Bestand (`urbown.com`, `www`, `mannheim`, `demo`, Mail) bleibt.
+
+| Schritt | Stand | Beleg |
+|---|---|---|
+| C1 Einträge angelegt | offen | `nslookup staging.urbown.com 1.1.1.1` → Cloudflare-Adressen |
+| C2 Bestand unverändert | offen | `nslookup mannheim.urbown.com 1.1.1.1` → weiterhin Hostpoint |
+
+## Phase D – Landing auf staging.urbown.com (Claude Code, je Schritt Freigabe)
+
+| Schritt | Inhalt | Prüfung (Beleg) | Stand |
+|---|---|---|---|
+| **S0** Voraussetzungen | Phase A–C erledigt; Basic-Auth-Passwort, Turnstile- und Resend-Schlüssel in Proton Pass; Freigabe Marc | Checkliste | offen |
+| **S1** Server-Grundlage | Volume `/mnt/data` (ext4, fstab per UUID, `nofail`), Swap 4 GB / `swappiness` 10, `sshd` nur Schlüssel, unattended-upgrades, UTC | `swapon --show`, `df -h /mnt/data`, `sshd -T`, `cloud-init status --long`, `timedatectl` | offen |
+| **S2** Docker und Caddy | Docker aus dem offiziellen Repository (Logs 20 MB × 5), Caddy aus dem offiziellen Repository, `/etc/caddy/Caddyfile` → Symlink auf `docker/Caddyfile.prod`, systemd-Drop-in `EnvironmentFile=/etc/caddy/caddy.env` | `docker info`, `caddy version` | offen |
+| **S3** Code | `bash docker/scripts/deploy-push.sh` (PC) nach `/mnt/data/urbown` | Commit auf dem Server = `origin/main` | offen |
+| **S4** Werte | `sh scripts/prod-env-init.sh`; Marc: `prod-env-set.sh RESEND_API_KEY ../web/.env.production`, `… TURNSTILE_SECRET_KEY …`, `… NEXT_PUBLIC_TURNSTILE_SITE_KEY …`, `… HEALTH_PUSH_URL` | je Wert Länge und Fingerabdruck; kein CR; `SITE_INDEXABLE` und `TURNSTILE_ALLOW_TEST_KEYS` **nicht** gesetzt | offen |
+| **S5** Origin-Zertifikat | Marc: Cloudflare → Origin Server, `urbown.com` + `*.urbown.com`, 15 Jahre; `put-origin-cert.sh cert` / `key` | Subject, Ablauf, «Schlüssel passt zum Zertifikat.» | offen |
+| **S6** Web und Caddy | `sh scripts/build-web.sh`; Marc: `set-basic-auth.sh`; `caddy validate`, `systemctl reload caddy` | `healthy`, 0 `.env` im Image, Port 127.0.0.1:3000, `Valid configuration` | offen |
+| **S7** Prüfen von aussen | ohne Passwort 401; mit Passwort alle 11 Routen 200, `/downloads/*` mit Kopfzeilen; `X-Robots-Tag` überall; Server-IP direkt ohne Antwort (IPv4/IPv6); Caddy-Log `client_ip` = echte IP; Kontaktformular → Mail mit `dkim=pass` (**Marc**); Rate-Limit (`ratelimit_test.mjs` mit `BASIC_AUTH`); Lighthouse Start und `/staedte` (FCP/LCP) | Ausgaben hier | offen |
+| **S8** Überwachung | Cron `health-push.sh` alle 5 Min.; Kuma-Monitore «urbown staging» (401), «urbown kurztest» (302, ohne Folgen), «urbown Server» (Push) | `HEALTH_DRY=1` → `up ok,swap_…`; Kuma grün (**wartet auf Marc**) | offen |
+| **S9** Abschluss | Tabelle mit Belegen, Commit, Bericht | – | offen |
+
+## Rollback
+
+- Seite weg: `staging`-Einträge in Cloudflare löschen (Marc) oder `docker compose -f compose.prod.yml stop web`.
+- Code zurück: vorherigen Commit auf `main` pushen (kein Force-Push), `deploy-push.sh`, `build-web.sh`.
+- Server ohne Daten (Block 3): Neuaufbau jederzeit möglich. Kein Einfluss auf urbown.com, Mail oder Mannheim.
+
+## Updates danach
+
+Commit → Push → **Freigabe Marc** → `bash docker/scripts/deploy-push.sh` (PC) → auf dem Server `cd /mnt/data/urbown/docker && sh scripts/build-web.sh` → bei Änderungen am Caddyfile `sudo caddy validate --config /etc/caddy/Caddyfile --envfile /etc/caddy/caddy.env && sudo systemctl reload caddy` → Rauchtest (401 ohne Passwort, 200 mit, `/staedte`, Kontaktformular). Kein automatisches Deployment.
+
+## Lehren aus drivers.one (verbindlich, UB05 Abschnitt 6)
+
+Schutz-Trigger von Anfang an · Grenzen je Speicherbereich · Werte nur per Zwischenablage-Skript (kein nano, CR entfernt, nur Länge/Fingerabdruck) · Turnstile Site Key ≠ Secret (35 Zeichen) · Swap-Alarm erst ab 3 GB · `.env` nie im Next.js-Image · Einzelnachweis je Zeile.

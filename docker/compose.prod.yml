@@ -1,0 +1,30 @@
+# Produktion urbown-prod (UB05 Block 3): nur der Web-Container für staging.urbown.com.
+# Supabase-Stack, app/api und Backups kommen mit UB06 (Block 4).
+# Auf dem Server: cd /mnt/data/urbown/docker && sh scripts/build-web.sh
+# Caddy läuft auf dem Host (systemd) und leitet staging.urbown.com an 127.0.0.1:3000 weiter.
+name: urbown
+
+services:
+  web:
+    container_name: urbown-web
+    build:
+      context: ../web
+      dockerfile: Dockerfile
+      # Öffentliche Werte (NEXT_PUBLIC_*) zur Build-Zeit; build-web.sh liest sie aus web/.env.production.
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?fehlt}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?fehlt}
+        NEXT_PUBLIC_DEMO_URL: ${NEXT_PUBLIC_DEMO_URL:?fehlt}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:?fehlt}
+    image: urbown-web:latest
+    restart: unless-stopped
+    # Server-Werte (RESEND_API_KEY, TURNSTILE_SECRET_KEY …) nur zur Laufzeit, nie im Image
+    env_file: ../web/.env.production
+    ports:
+      - 127.0.0.1:3000:3000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/impressum').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
