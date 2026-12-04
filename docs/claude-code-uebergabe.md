@@ -2,7 +2,7 @@
 
 Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen an Marc.
 
-## Stand Block 3 (UB05) – in Arbeit, HALT Exoscale (03.12.2026)
+## Stand Block 3 (UB05) – in Arbeit, F2/F3 erledigt, Teil G offen (04.12.2026)
 
 | Teil | Inhalt | Status | Beleg |
 |---|---|---|---|
@@ -13,7 +13,7 @@ Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen a
 | D | App-Shell | ✅ | `484616f` |
 | E | Superadmin «Netzwerke» | ✅ | `3a3d452`, `cb491f6`; Edge Functions 21/21, Superadmin-Tests 3/3, Playwright gesamt 65/65 |
 | F1 | Deployment-Vorbereitung (lokal) | ✅ | `f3d2109`; Runbook `docs/produktions-deployment.md` mit Belegen |
-| F2/F3 | Server, Staging | ⏸ HALT – wartet auf Phase B/C (Marc) und «Weiter mit F2» | – |
+| F2/F3 | Server, Staging, Überwachung | ✅ | Runbook Phase D S0–S9 mit Belegen je Schritt (Freigaben Marc 04.12.2026); staging.urbown.com live hinter Basic-Auth, Kuma auf `urbown-monitor-geneva`; letzter Server-Stand `3c13807` |
 | G | Tests, Lighthouse, Abnahme-Material, Bericht | offen | – |
 
 **Antworten und Entscheide Marc (03.12.2026)**
@@ -235,4 +235,4 @@ Keine offenen Produktfragen (Antworten vom 03.12.2026 oben eingearbeitet).
 
 ## Nächster Schritt
 
-HALT – Exoscale: Phase B und C (`UB05-netzwerke.md` 4.4, 4.5) durch Marc, danach «Weiter mit F2».
+Teil G (Tests, Lighthouse Landing/App, Abnahme-Screenshots, Bericht nach «Abschluss»). Von Marc: `docs/tailscale-policy.hujson`; `sg-check.sh`-Ausgabe gegen die echte Security Group (Runbook B3).
