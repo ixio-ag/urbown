@@ -24,6 +24,10 @@ staging.urbown.com {
 	header {
 		X-Robots-Tag "noindex, nofollow"
 		Strict-Transport-Security "max-age=31536000"
+		# Staging hinter Basic-Auth: Cloudflare darf nichts zwischenspeichern, sonst liefert es z. B. Downloads mit
+		# «Cache-Control: public» an Besucher ohne Passwort aus (S7, 04.12.2026). Gilt nur für Cloudflare, nicht
+		# für den Browser. Für die öffentliche Seite nach dem Go-Live entfällt diese Zeile.
+		Cloudflare-CDN-Cache-Control "no-store"
 	}
 
 	basic_auth {

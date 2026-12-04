@@ -73,6 +73,19 @@ exo -A urbown2 compute instance show urbown-prod --zone ch-dk-2
 
 **Befehle B9 (Überwachungs-Server Genf, PowerShell, Marc):**
 
+Vorher (Tailscale-Admin, Marc): A3b eintragen; Auth-Key erzeugen mit Tag `tag:urbown-monitor`, Reusable **aus**,
+Ephemeral **aus**, Ablauf 1 Tag; Key in die Zwischenablage. Arbeitskopie der cloud-init-Datei ohne BOM und mit LF
+(PowerShell 5.1 schreibt sonst UTF-8 mit BOM; cloud-init erkennt `#cloud-config` dann nicht):
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\urbown-secrets" | Out-Null
+$ci = (Get-Content C:\dev\urbown\docker\cloud-init-urbown-monitor.yaml -Raw).Replace("`r`n", "`n").Replace("__TS_AUTHKEY__", (Get-Clipboard -Raw).Trim())
+[IO.File]::WriteAllText("$env:USERPROFILE\urbown-secrets\cloud-init-urbown-monitor.yaml", $ci, [Text.UTF8Encoding]::new($false)); Remove-Variable ci
+Select-String -Path "$env:USERPROFILE\urbown-secrets\cloud-init-urbown-monitor.yaml" -Pattern "__TS_AUTHKEY__", "tskey-auth-" | ForEach-Object { $_.Pattern } | Sort-Object -Unique
+```
+
+Erwartet als letzte Ausgabe nur `tskey-auth-` (Schlüssel eingesetzt, Platzhalter weg).
+
 ```powershell
 exo -A urbown2 compute security-group create urbown-monitor-geneva --description "urbown-monitor: keine eingehenden Regeln, Zugang nur ueber Tailscale"
 exo -A urbown2 compute instance create urbown-monitor-geneva --zone ch-gva-2 --instance-type standard.micro --template "Linux Ubuntu 24.04 LTS 64-bit" --disk-size 10 --public-ip dual --security-group urbown-monitor-geneva --ssh-key urbown-prod --label projekt=urbown --cloud-init "$env:USERPROFILE\urbown-secrets\cloud-init-urbown-monitor.yaml"
