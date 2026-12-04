@@ -8,7 +8,7 @@
 # alle Container laufen und sind nicht unhealthy, Caddy aktiv. Ab UB06 kommen Datenbank, WAL und Backups dazu.
 # Probelauf ohne Meldung an Kuma: HEALTH_DRY=1 sh health-push.sh
 set -u
-cd /mnt/data/urbown/docker
+cd /mnt/data/urbown/docker || exit 1
 get() { awk -v k="$1" 'index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' .env; }
 URL=$(get HEALTH_PUSH_URL)
 FAIL=""
@@ -18,9 +18,12 @@ done
 avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); [ "$avail" -gt "${HEALTH_RAM_MIN_MB:-200}" ] || FAIL="$FAIL ram_${avail}MB"
 # Belegter Swap allein ist kein Mangel (Builds schieben Speicher aus): Alarm erst ab 3 GB (Lehre drivers.one 21.10.)
 swap=$(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END {print int((t-f)/1024)}' /proc/meminfo); [ "$swap" -lt 3072 ] || FAIL="$FAIL swap_${swap}MB"
-down=$(docker compose ps --all --format '{{.Service}} {{.State}}' | awk '$2 != "running"' | wc -l); [ "$down" = 0 ] || FAIL="$FAIL container_${down}"
-running=$(docker compose ps --format '{{.Service}}' | wc -l); [ "$running" -gt 0 ] || FAIL="$FAIL keine_container"
-unhealthy=$(docker ps --filter health=unhealthy -q | wc -l); [ "$unhealthy" = 0 ] || FAIL="$FAIL unhealthy_${unhealthy}"
+# docker ps mit dem Compose-Label statt «docker compose ps»: Compose müsste sonst compose.prod.yml auflösen und
+# bräche ohne die NEXT_PUBLIC_*-Build-Werte ab (die setzt nur build-web.sh) → fälschlich «keine_container» (S8b)
+P="label=com.docker.compose.project=urbown"
+down=$(docker ps --all --filter "$P" --format '{{.State}}' | grep -vc '^running$'); [ "$down" = 0 ] || FAIL="$FAIL container_${down}"
+running=$(docker ps --filter "$P" -q | wc -l); [ "$running" -gt 0 ] || FAIL="$FAIL keine_container"
+unhealthy=$(docker ps --filter "$P" --filter health=unhealthy -q | wc -l); [ "$unhealthy" = 0 ] || FAIL="$FAIL unhealthy_${unhealthy}"
 systemctl is-active --quiet caddy || FAIL="$FAIL caddy"
 if [ -z "$FAIL" ]; then S=up; M=ok; else S=down; M=$(echo "$FAIL" | sed 's/^ //; s/ /,/g'); fi
 case "$M" in *swap_*) ;; *) M="$M,swap_${swap}MB" ;; esac
