@@ -225,6 +225,8 @@ Technische Kleinentscheide von Claude Code (Produktentscheide trifft Marc).
 | 36 | 03.12.2026 | Server Actions bis 6 MB (`experimental.serverActions.bodySizeLimit`). | Titelbild bis 5 MB (UB05 2.10). |
 | 37 | 03.12.2026 | Produktion Block 3: eigene `docker/compose.prod.yml` nur mit dem Web-Container (Projekt `urbown`), öffentliche Werte als Build-Argumente aus `web/.env.production`, Server-Werte nur zur Laufzeit (`env_file`). | Supabase-Stack kommt erst mit UB06; keine Geheimnisse im Image. |
 | 38 | 03.12.2026 | Rate-Limit Kontaktformular nur über `X-Real-IP` (setzt Caddy aus `client_ip`); `X-Forwarded-For` wird ignoriert. | Ein Browser kann `X-Forwarded-For` selbst setzen (Test: 6 Versuche mit wechselndem Wert → 6. abgewiesen). |
+| 39 | 04.12.2026 | Server-Schritte S1/S2 als wiederholbare Skripte `docker/scripts/server-s1.sh` und `server-s2.sh`, per `tailscale ssh … "sudo sh -s" <` übergeben (keine interaktive Sitzung). S1 formatiert das Volume nur, wenn genau eine Zusatzplatte von 9–11 GiB ohne Dateisystem da ist. | Kein Datenverlust bei Wiederholung oder falscher Platte; Befehle vorher lesbar im Repository. |
+| 40 | 04.12.2026 | Caddyfile-Symlink erst in S6 statt S2. | In S2 liegt der Code noch nicht auf dem Server; ein Symlink ins Leere verhindert den Start von Caddy. |
 
 ## Offene Fragen an Marc
 
