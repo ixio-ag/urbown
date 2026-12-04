@@ -21,6 +21,7 @@ K=STAGING_BASIC_AUTH_HASH V="$HASH" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["
 chown root:caddy "$ENV.tmp"; chmod 640 "$ENV.tmp"; mv "$ENV.tmp" "$ENV"
 echo "Basic-Auth-Passwort gesetzt ($LEN Zeichen, nur der Hash gespeichert)."
 if systemctl is-active --quiet caddy; then
-  caddy validate --config /etc/caddy/Caddyfile --envfile "$ENV" >/dev/null 2>&1 && systemctl reload caddy && echo "Caddy neu geladen." \
+  # als Benutzer caddy: als root legt validate fehlende Logdateien root:root 600 an, dann scheitert der Dienst (S6, 04.12.2026)
+  runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --envfile "$ENV" >/dev/null 2>&1 && systemctl reload caddy && echo "Caddy neu geladen." \
     || echo "WARNUNG: caddy validate fehlgeschlagen, Caddy nicht neu geladen." >&2
 fi
