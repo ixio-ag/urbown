@@ -65,8 +65,28 @@ export function NetworksAdmin({ networks }: { networks: AdminNetwork[] }) {
       header: "Stadt",
       cell: (n) => <span className="font-semibold">{n.name}</span>,
     },
-    { key: "adresse", header: "Adresse", cell: (n) => <span className="font-mono break-all">app.urbown.com/{n.slug}</span> },
-    { key: "kurz", header: "Kurzadresse", cell: (n) => <span className="font-mono break-all">{n.slug}.urbown.com</span> },
+    // Umbruch nur an sinnvollen Stellen (nach «/» bzw. nach dem Kürzel), nicht mitten im Wort
+    {
+      key: "adresse",
+      header: "Adresse",
+      cell: (n) => (
+        <span className="font-mono">
+          app.urbown.com/
+          <wbr />
+          {n.slug}
+        </span>
+      ),
+    },
+    {
+      key: "kurz",
+      header: "Kurzadresse",
+      cell: (n) => (
+        <span className="font-mono">
+          {n.slug}.<wbr />
+          urbown.com
+        </span>
+      ),
+    },
     { key: "land", header: "Land", cell: (n) => n.country },
     { key: "vertrag", header: "Vertrag", cell: (n) => CONTRACT_LABEL[n.contract] },
     {
@@ -97,7 +117,8 @@ export function NetworksAdmin({ networks }: { networks: AdminNetwork[] }) {
           rowKey={(n) => n.id}
           mobile="cards"
           actions={(n) => (
-            <div className="flex flex-wrap items-center gap-x-1 gap-y-1 md:flex-nowrap">
+            // umbrechen statt die Tabelle zu verbreitern (sonst seitliches Scrollen und abgeschnittene Spalte bei 1280 px)
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
               <Link href={`/${n.slug}`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }))} aria-label={`${n.name} betreten`}>
                 Betreten
               </Link>
