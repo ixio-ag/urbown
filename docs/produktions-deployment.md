@@ -53,13 +53,13 @@ Befehle aus `UB05-netzwerke.md` 4.4 (B0–B8). Vorher Preise im Portal prüfen.
 |---|---|---|
 | B0 exo-CLI auf PC06 | **erledigt** (03.12.2026) | `winget install --id Exoscale.CLI` (Herausgeber Exoscale, Quelle github.com/exoscale/cli v1.106.0, SHA-256 von winget geprüft) → `exo version` = `exo 1.106.0 1a538d9d (egoscale v3.1.65)`; nicht konfiguriert |
 | B1 IAM-Rolle `urbown-provisioning` (Default DENY, Compute ALLOW, Object Storage ALLOW), Schlüssel, `exo`-Profil **`urbown2`** | erledigt laut Marc (03.12.2026) | **wartet auf Marc:** `exo -A urbown2 config show` |
-| B2 SSH-Schlüssel `urbown-prod` | offen | `exo compute ssh-key list` |
-| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare; 22 Befehle mit `-A urbown2`, Cloudflare-Liste vom 03.12.2026 18:38 UTC: 15 × IPv4, 7 × IPv6) | offen | `sh docker/scripts/sg-check.sh` → 0 fehlend, 0 zusätzlich, keine Regel für Port 22 |
-| B4 Tailscale-Schlüssel (einmalig, 1 Tag, `tag:urbown-prod`) in die Arbeitskopie der cloud-init-Datei | offen | – (nie ins Repository) |
-| B5 Instanz `urbown-prod` (ch-dk-2, **standard.small** 2 GB RAM, Systemdisk **20 GB**, `--public-ip dual`, Label `projekt=urbown`; Entscheid Marc 03.12.2026: klein starten, Medium in UB06) | offen | `exo compute instance show urbown-prod --zone ch-dk-2` |
-| B6 Volume `urbown-prod-data` **10 GB**, angehängt (grösser in UB06) | offen | `exo compute block-storage show …` |
+| B2 SSH-Schlüssel `urbown-prod` | **erledigt** | Bestätigung Marc 03.12.2026 (registriert) |
+| B3 Security Group `urbown-prod-zurich` (nur TCP 443 aus Cloudflare, 15 × IPv4, 7 × IPv6, Liste vom 03.12.2026) | **erledigt** | Bestätigung Marc 03.12.2026: 22 Regeln TCP 443, kein Port 22 (`exo security-group show`); `sg-check.sh` gegen die echte Gruppe: **wartet auf Marc** (Ausgabe) |
+| B4 Tailscale-Schlüssel (einmalig, `tag:urbown-prod`) in der Arbeitskopie der cloud-init-Datei | **erledigt** | Bestätigung Marc 03.12.2026 |
+| B5 Instanz `urbown-prod` (ch-dk-2, **standard.small** 2 GB RAM, Systemdisk **20 GiB**, IPv4 + IPv6, Label `projekt=urbown`, nur SG `urbown-prod-zurich`, cloud-init mit einmaligem Tailscale-Schlüssel) | **erledigt** | Bestätigung Marc 03.12.2026; öffentliche IPv4/IPv6 bei Marc notiert (nicht im Repository) |
+| B6 Volume `urbown-prod-data` **10 GiB**, Label `projekt=urbown`, an `urbown-prod` angehängt | **erledigt** | Bestätigung Marc 03.12.2026; Formatieren und Einhängen in S1 |
 | B7 Bucket `sos://urbown-backup` (Genf) | **verschoben auf UB06** (Entscheid Marc 03.12.2026) | – |
-| B8 Prüfen: Tailnet `urbown-prod` mit Tag; von aussen 22, 80, 3000, 5432, 8000 zu (IPv4/IPv6) | offen | `tailscale status`; TCP-Tests |
+| B8 Prüfen: Tailnet `urbown-prod` mit Tag; von aussen 22, 80, 443, 3000, 5432, 8000 zu | **teilweise** | Tailnet mit `tag:urbown-prod`: Bestätigung Marc 03.12.2026. 04.12.2026 vom PC (nicht Cloudflare): **IPv4** 22, 80, 443, 3000, 5432, 8000 alle **zu** (TCP-Verbindung, 4 s). **IPv6 offen:** der PC hat keine IPv6-Verbindung (Gegenprobe zu Cloudflare-DNS über IPv6 scheitert) → Prüfung von einem Rechner mit IPv6 nachholen |
 | B9 Überwachungs-Server `urbown-monitor-geneva` (ch-gva-2, kleinste Instanz `standard.micro`, Systemdisk 10 GB, Label `projekt=urbown`, Tag `tag:urbown-monitor`, eigene Security Group `urbown-monitor-geneva` **ohne** eingehende Regeln; cloud-init `docker/cloud-init-urbown-monitor.yaml` mit eigenem einmaligem Tailscale-Schlüssel) | offen (HALT Kosten) | `exo -A urbown2 compute instance show urbown-monitor-geneva --zone ch-gva-2`; Tailnet zeigt `urbown-monitor-geneva` mit Tag; öffentlich 22/3001 zu |
 
 **Befehle B5/B6 (PowerShell, Marc; Optionen geprüft mit `exo … --help`, CLI 1.106.0):**
@@ -89,8 +89,8 @@ exo -A urbown2 compute instance show urbown-monitor-geneva --zone ch-gva-2
 
 | Schritt | Stand | Beleg |
 |---|---|---|
-| C1 Einträge angelegt | offen | `nslookup staging.urbown.com 1.1.1.1` → Cloudflare-Adressen |
-| C2 Bestand unverändert | offen | `nslookup mannheim.urbown.com 1.1.1.1` → weiterhin Hostpoint |
+| C1 `staging`, `app`, `api` je A + AAAA, Proxy an | **erledigt** | 04.12.2026 `Resolve-DnsName … -Server 1.1.1.1`: staging/app/api → 104.21.76.131, 172.67.195.125, 2606:4700:3036::ac43:c37d, 2606:4700:3037::6815:4c83 (Cloudflare, nicht die Server-Adressen) |
+| C2 Bestand unverändert | **erledigt** | 04.12.2026: `mannheim.urbown.com` → 217.26.52.6 und 2a00:d70:0:b:2002:0:d91a:3406 (Hostpoint wie vorher) |
 
 ## Phase D – Landing auf staging.urbown.com (Claude Code, je Schritt Freigabe)
 
