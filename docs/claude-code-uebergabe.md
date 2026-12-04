@@ -2,7 +2,7 @@
 
 Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen an Marc.
 
-## Stand Block 3 (UB05) – in Arbeit, F2/F3 erledigt, Teil G offen (04.12.2026)
+## Stand Block 3 (UB05) – abgeschlossen bis auf Prüfungen durch Marc (04.12.2026)
 
 | Teil | Inhalt | Status | Beleg |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen a
 | E | Superadmin «Netzwerke» | ✅ | `3a3d452`, `cb491f6`; Edge Functions 21/21, Superadmin-Tests 3/3, Playwright gesamt 65/65 |
 | F1 | Deployment-Vorbereitung (lokal) | ✅ | `f3d2109`; Runbook `docs/produktions-deployment.md` mit Belegen |
 | F2/F3 | Server, Staging, Überwachung | ✅ | Runbook Phase D S0–S9 mit Belegen je Schritt (Freigaben Marc 04.12.2026); staging.urbown.com live hinter Basic-Auth, Kuma auf `urbown-monitor-geneva`; letzter Server-Stand `3c13807` |
-| G | Tests, Lighthouse, Abnahme-Material, Bericht | offen | – |
+| G | Tests, Lighthouse, Abnahme-Material, Bericht | ✅ | `c3de769`; Bericht Block 3 unten |
 
 **Antworten und Entscheide Marc (03.12.2026)**
 1. Kürzel-Vorschlag «ä/ö/ü» → «ae/oe/ue», «ß» → «ss» gilt überall: eine Funktion `networkSlug()` (`web/src/lib/slug.ts`) für Adress-Kasten und «Neue Stadt anlegen», Test `interaktion.spec.ts` (Zürich → `zuerich`, Bad Säckingen → `bad-saeckingen`, Köln → `koeln`).
@@ -25,6 +25,108 @@ Laufend gepflegt von Claude Code. Stand, Befehle, Entscheide und offene Fragen a
 6. Kürzel `teilen`, `gesuch`, `gesuche` reserviert (Migration 0013, SQL-Test).
 7. Klein starten: `urbown-prod` als `standard.small` (2 GB, 4 GB Swap), Systemdisk 20 GB, Volume 10 GB, Backup-Bucket erst in UB06 (Runbook, cloud-init, `health-push.sh` RAM 200 MB, `build-web.sh` prüft Swap, Build mit 1,5 GB Node-Speicher).
 8. Getrennt von drivers.one: eigener Überwachungs-Server `urbown-monitor-geneva` (ch-gva-2, `standard.micro`, Tag `tag:urbown-monitor`, Kuma nur 127.0.0.1:3001 + `tailscale serve`), keine Tailscale-Regel zu drivers.one-Tags, exo-Profil `urbown2` in allen Befehlen.
+
+## Bericht Block 3 (UB05, 04.12.2026)
+
+### 1. Was gebaut ist
+- **A** K12–K17 umgesetzt (`21fe57a`).
+- **B** Datenmodell Netzwerke, Profile, Mitgliedschaften, Inhalte; RLS auf jeder Tabelle mit Hilfsfunktionen in `private`, Schutz-Trigger, Vorlage-Netzwerk, Speicher für Logos/Titelbilder; Migrationen 0002–0013 (`4791d35`, `cb491f6`).
+- **C** Adressen (`app.urbown.com/[kürzel]`, Kurzadresse `[kürzel].urbown.com` → 302), Login in zwei Schritten, Weiterleitung nach Rolle und letztem Besuch, «Noch kein Netzwerk», «Kein Zugang» (`a4d76b3`).
+- **D** App-Shell: Sidebar, Handy-Tab-Leiste mit Sheets «Erstellen» und «Menü», Netzwerk-Wechsel, Modul-Platzhalter (`484616f`).
+- **E** Superadmin «Netzwerke»: anlegen (Klicktest), klonen ohne Personendaten, Logo & Website, Status; Edge Functions `create-network`, `clone-network` (`3a3d452`, `cb491f6`).
+- **F** Deployment: Runbook, Server-Skripte, Caddy, cloud-init (F1 `f3d2109`); Server `urbown-prod`, Staging hinter Basic-Auth, Kuma auf `urbown-monitor-geneva` (F2/F3, Runbook Phase D, Server-Stand `3c13807`).
+- **G** Volle Testläufe, Lighthouse Landing/App/Staging, Abnahme-Aufnahmen Landing und App, Design-Ergänzungen, dieser Bericht (`c3de769`). Dabei behoben: Superadmin-Tabelle bei 1280 px abgeschnitten (Aktionen in einer Zeile erzwungen) und Adressen mitten im Wort umbrochen.
+
+### 2. Korrekturliste K12–K17
+| Nr. | Status | Beleg |
+|---|---|---|
+| K12 «E-Mail» nie am Bindestrich trennen | ✅ | `typo()` schützt «E-Mail(s)», auch in `FieldError`; Test `layout.spec.ts` «Keine Zeile endet mit «E-»» auf allen Routen bei 320, 360, 640, 768, 1280 px grün |
+| K13 `/netzwerke` Karten unter 680 px | ✅ | eine Quelle `content/networks-public.ts`; Überlauf-Test (`layout.spec.ts`) und axe (`routes.spec.ts`) grün |
+| K14 `/staedte` h1 ≤ 4 Zeilen bei 1280 px | ✅ | `Hero wide` (1,8 : 1); Aufnahme `staedte-1280.png`: **4 Zeilen** («Ein Netzwerk / für alle, die Ihre / Innenstadt / besitzen.») |
+| K15 Abnahme wartet auf alle Bilder | ✅ | `loadAllImages()` (scrollen, `complete` + `decode()`, sonst Abbruch); alle Abnahme-Bilder am 04.12.2026 neu (21 Landing + 14 App + Icon-Tafel) |
+| K16 `status` = `clock` | ✅ | gleicher Pfad → Alias `ICON_ALIASES`, Icon-Tafel vermerkt «= clock» |
+| K17 `CLAUDE.md` abgeglichen | ✅ | Einzelnachweis, «wartet auf Marc», Kosten/DNS nie selbst, Zwischenablage-Skripte, keine interaktive Sitzung, Länge + Fingerabdruck, Gitleaks-Hook (`21fe57a`) |
+
+### 3. RLS-Tests (`sh tests/sql/run.sh`: 116 PASS / 0 FAIL, davon 25 Angriffe)
+Personen: `anon`, Mitglied Mannheim (M_MA), Mitglied Demo (M_DE), Mitglied beider (M_BOTH), Admin Mannheim (A_MA), Moderator Mannheim (MOD_MA), Superadmin (SA), Mitgliedschaft gesperrt (GESP_MS), Konto gesperrt (GESP_KONTO), Admin Heidelberg in Vorbereitung (A_HD), Mitglied Heidelberg (M_HD).
+
+| Person | Netzwerke sichtbar (Erwartung = Ist) | Profile | Posts | Prüfungen |
+|---|---|---|---|---|
+| anon | keine (ERR) | keine | keine | 8 |
+| M_MA | Mannheim | 5 aktive Mitglieder Mannheim | live (Netz + alle), eigener wartender | 33 |
+| M_DE | Demo | 2 | live Demo + «alle» | 6 |
+| M_BOTH | Demo, Mannheim | 5 | live beider + eigener ausgeblendeter | 5 |
+| A_MA | Mannheim | 7 inkl. gesperrter | alle Zustände Mannheim | 18 |
+| MOD_MA | Mannheim | 7 | alle Zustände Mannheim | 7 |
+| SA | alle inkl. Vorlage | alle 10 | alle | 15 |
+| GESP_MS, GESP_KONTO | keine | nur eigenes | keine | je 5 |
+| A_HD | Heidelberg (in Vorbereitung) | 3 | Heidelberg + «alle» | 6 |
+| M_HD | keine (Netz in Vorbereitung) | nur eigenes | keine | 7 |
+
+Angriffstests (alle abgewiesen): eigenes `is_superadmin`/Kontostatus/Rolle setzen; letzten Admin entfernen oder herabstufen (auch als Superadmin); `network_id` eines Posts ändern; eigenen Post freigeben; Sichtbarkeit fremder Posts als Moderator; fremden Post weich löschen; `soft_delete_content` auf andere Tabelle; endgültig löschen; Admin ändert Kürzel/Status/Vertrag; Post in fremdes Netzwerk oder als andere Person; Mitgliedschaft selbst anlegen; Mitglied in der Vorlage; anon liest Netzwerke; `network_stats`, Audit-Log lesen; Struktur kopieren; Superadmin-Eintritt protokollieren; Kürzel-Prüfung als Mitglied. Dazu Speicher (Logo nur eigenes Netzwerk, ≤ 1,5 MB, Titelbild nur JPG/WebP), Kürzel reserviert (`teilen`, `gesuch`, `gesuche`, `admin`, `vorlage`), Besuch merken (30-Minuten-Regel).
+
+### 4. Lighthouse (mobil) und Tests
+**Landing lokal** (`next start`, `SITE_INDEXABLE=true`, 04.12.2026)
+
+| Seite | Perf. | A11y | Best Pr. | SEO | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|---|
+| / | 99 | 100 | 100 | 100 | 1,1 s | 1,1 s | 92 ms | 0,00 |
+| /eigentuemer | 99 | 100 | 100 | 100 | 0,9 s | 0,9 s | 127 ms | 0,00 |
+| /staedte | 99 | 100 | 100 | 100 | 1,1 s | 1,1 s | 101 ms | 0,00 |
+| /funktionen | 99 | 100 | 100 | 100 | 1,1 s | 1,1 s | 96 ms | 0,00 |
+| /preise | 98 | 100 | 100 | 100 | 0,9 s | 0,9 s | 168 ms | 0,00 |
+| /netzwerke | 97 | 100 | 100 | 100 | 0,9 s | 0,9 s | 192 ms | 0,00 |
+| /kontakt | 99 | 100 | 96 | 100 | 0,9 s | 0,9 s | 102 ms | 0,00 |
+
+**App lokal** (`node tests/lighthouse/app.mjs`, app.localhost, immer noindex → SEO ohne Ziel)
+
+| Seite | Perf. | A11y | Best Pr. | SEO | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|---|
+| Login `/` | 99 | 100 | 100 | 54 | 1,1 s | 1,1 s | 108 ms | 0,00 |
+| Dashboard `/mannheim` (angemeldet) | 95 | 100 | 100 | 54 | 1,6 s | 1,6 s | 236 ms | 0,00 |
+
+**Staging** (über Cloudflare, Basic-Auth, noindex → SEO tief gewollt)
+
+| Seite | Perf. | A11y | Best Pr. | SEO | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|---|
+| / | 95 | 100 | 100 | 61 | 1,1 s | 1,1 s | 261 ms | 0,00 |
+| /staedte | 95 | 100 | 100 | 61 | 1,1 s | 1,1 s | 268 ms | 0,00 |
+
+**axe** (WCAG 2.2 AA): 0 Verstösse auf allen 11 Landing-Routen, `/_styleguide`, App (Login, Auswahl, Dashboard, Modulseite, Kein Zugang), Superadmin Tabelle und Kartenliste.
+**Tests:** Playwright 65/65 · SQL 116/116 · Edge Functions 21/21 · Server-Skripte 37 PASS · Abnahme 29 Tests (21 Landing, Icon-Tafel, 7 App-Tests mit 14 Aufnahmen; erster Lauf 28/29, Selektor für die Handy-Kartenliste korrigiert, danach 2/2) · Lint und Typecheck ohne Fehler.
+
+### 5. Runbook Staging (Auszug, Belege in `docs/produktions-deployment.md`)
+| Schritt | Stand |
+|---|---|
+| S0 Voraussetzungen | erledigt (Phase A–C; B3 `sg-check.sh` nach UB06 verschoben, Entscheid Marc) |
+| S1 Server-Grundlage | erledigt: Volume `/mnt/data` ext4/UUID/nofail, Swap 4 GB, sshd nur Schlüssel; Neustart-Test S2b bestanden |
+| S2 Docker und Caddy | erledigt: Docker 29.10.1, Compose v5.8.1, Caddy v2.11.9 |
+| S3 Code | erledigt: Bundle mit SHA-256, Server = `origin/main` |
+| S4 Werte | erledigt: Länge + Fingerabdruck je Wert, CR 0 |
+| S5 Origin-Zertifikat | erledigt: bis 30.11.2041, Schlüssel passt; Rechtefehler `/etc/caddy/certs` behoben |
+| S6 Web und Caddy | erledigt: Build 69 s, `healthy`, 0 `.env` im Image; Logdatei-Rechte behoben |
+| S7 Prüfen von aussen | erledigt: 401/200 je Route, Downloads, HSTS + X-Robots-Tag je 1×, Server direkt zu (IPv4/IPv6), `client_ip` echt, Testmail `dkim=pass`/`dmarc=pass` (Marc); Cloudflare-Cache-Lücke gefunden und behoben |
+| S8a Kuma | erledigt: 2.5.13-slim, nur Tailnet, 2FA (Marc) |
+| S8b Überwachung | erledigt: drei Monitore UP, Cron alle 5 Min. belegt |
+| S9 Abschluss | erledigt |
+
+### 6. Abweichungen und neue Bausteine
+- «Kein Zugang» 404 mit Inhalt nur mit JavaScript (angenommen 03.12., Prüfung UB06).
+- Kein Exoscale-Bucket, `standard.small` statt Medium (Entscheid «klein starten»; UB06).
+- HSTS ohne `includeSubDomains`/`preload` (Entscheid 41); Staging verbietet Cloudflare das Zwischenspeichern (`Cloudflare-CDN-Cache-Control: no-store`), entfällt beim Go-Live.
+- Rate-Limit nur lokal belegt (F1), nicht auf Staging (Entscheid Marc: eine Testmail).
+- Keine neuen Tokens; neue Bausteine siehe `docs/design-ergaenzungen.md` Abschnitt «Block 3».
+
+### 7. Offene Fragen an Marc
+Keine Produktfragen offen. Ausstehend: gespeicherte Tailscale-Policy (mit urbown-Tests, SSH «check») zum Ablegen.
+
+### 8. Was Marc prüfen soll
+- `http://app.localhost:3100` mit den Testkonten aus `docker/scripts/TEST-ACCOUNTS.md` (Login, Auswahl, Wechsel, Sheets am Handy).
+- `http://mannheim.localhost:3100` → Weiterleitung auf `app.localhost:3100/mannheim`.
+- Superadmin «Neue Stadt anlegen» mit Stoppuhr (automatisiert gemessen im Test `superadmin.spec.ts`).
+- `https://staging.urbown.com` mit Basic-Auth: alle Seiten, Downloads, Kontaktformular.
+- Kuma `http://urbown-monitor-geneva:3001`: drei Monitore grün, Test-Benachrichtigung per E-Mail.
+- Abnahme-Bilder `tests/output/abnahme/` (Landing 360/768/1280, App 360/1280, `icons.png`).
 
 ## Stand Block 2
 
