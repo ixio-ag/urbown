@@ -26,7 +26,7 @@ echo "== Server-Skripte in Ubuntu 24.04"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$HOSTROOT:/repo:ro" ubuntu:24.04 bash -c '
 set -eu
 apt-get update -qq >/dev/null && apt-get install -y -qq openssl >/dev/null 2>&1
-groupadd -f caddy
+groupadd -f caddy; id caddy >/dev/null 2>&1 || useradd -r -g caddy -s /usr/sbin/nologin caddy
 pass() { echo "PASS · $1"; }
 fail() { echo "FAIL · $1"; exit 1; }
 W=$(mktemp -d); mkdir -p "$W/docker/scripts" "$W/web"
@@ -61,6 +61,8 @@ OUT=$( (cat c.pem | sh "$W/docker/scripts/put-origin-cert.sh" cert; cat k.pem | 
 echo "$OUT" | grep -q "subject=CN *= *urbown.com" && echo "$OUT" | grep -q "notAfter=" && pass "put-origin-cert cert: Subject und Ablauf ausgegeben" || fail "put-origin-cert cert"
 echo "$OUT" | grep -q "Schlüssel passt zum Zertifikat." && pass "put-origin-cert key (mit CR): passt zum Zertifikat" || fail "put-origin-cert key"
 [ "$(stat -c "%a %U %G" /etc/caddy/certs/cloudflare-origin-key.pem)" = "640 root caddy" ] && pass "put-origin-cert: 640 root:caddy" || fail "Rechte Zertifikat"
+[ "$(stat -c "%a %U %G" /etc/caddy/certs)" = "750 root caddy" ] && pass "put-origin-cert: Verzeichnis 750 root:caddy" || fail "Rechte Verzeichnis"
+echo "$OUT" | grep -q "WARNUNG: Caddy kann" && fail "caddy kann nicht lesen" || { echo "$OUT" | grep -c "Caddy kann die Datei lesen." | grep -qx 2 && pass "put-origin-cert: Benutzer caddy kann Zertifikat und Schlüssel lesen" || fail "caddy-Lesetest fehlt"; }
 echo "kein Zertifikat" | sh "$W/docker/scripts/put-origin-cert.sh" cert >/dev/null 2>&1 && fail "ungültiger Inhalt" || pass "put-origin-cert: ungültiger Inhalt abgelehnt, nichts geändert"
 '
 echo "Fertig."

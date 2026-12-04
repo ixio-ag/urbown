@@ -12,8 +12,10 @@ case "${1:-}" in
   *) echo "Aufruf: put-origin-cert.sh cert|key (Inhalt über stdin)" >&2; exit 2 ;;
 esac
 [ "$(id -u)" = 0 ] || { echo "Mit sudo starten." >&2; exit 2; }
-umask 077
+umask 022; mkdir -p /etc/caddy; umask 077  # /etc/caddy wie das Paket 755
 mkdir -p "$DIR"
+# Verzeichnis 750 root:caddy, sonst kann Caddy die Dateien nicht lesen (umask 077 gilt auch für mkdir)
+chown root:caddy "$DIR"; chmod 750 "$DIR"
 TMP=$(mktemp)
 trap 'rm -f "$TMP"' EXIT
 tr -d '\r' > "$TMP"
@@ -25,6 +27,7 @@ else
 fi
 install -m 640 -o root -g caddy "$TMP" "$F"
 echo "$F geschrieben (root:caddy, 640)."
+su -s /bin/sh caddy -c "cat $F >/dev/null" 2>/dev/null && echo "Caddy kann die Datei lesen." || echo "WARNUNG: Caddy kann die Datei nicht lesen."
 if [ "$1" = cert ]; then
   openssl x509 -in "$F" -noout -subject -enddate
   openssl x509 -in "$F" -noout -ext subjectAltName 2>/dev/null | tail -n +2 | tr -d ' '
