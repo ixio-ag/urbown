@@ -1,6 +1,9 @@
 // Lighthouse mobil gegen «next start» (UB03 Teil E8/F3). Vorher: npm --prefix web run build.
 //   npm run lighthouse
 // Misst die 7 Hauptseiten mit SITE_INDEXABLE=true und schreibt tests/output/lighthouse/ergebnis.md (+ JSON je Seite).
+// Gegen Staging (UB05 S7), ohne lokalen Server, Basic-Auth aus der Umgebung (wird nicht ausgegeben):
+//   LH_BASE=https://staging.urbown.com LH_PAGES=/,/staedte BASIC_AUTH=urbown:… node tests/lighthouse/run.mjs
+// SEO ist dort wegen noindex (gewollt bis zum Go-Live) tief; Ausgabe nach tests/output/lighthouse-staging/.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -10,10 +13,12 @@ import lighthouse from "lighthouse";
 import { chromium } from "@playwright/test";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const OUT = path.join(ROOT, "tests", "output", "lighthouse");
+const REMOTE = process.env.LH_BASE?.replace(/\/$/, "");
+const OUT = path.join(ROOT, "tests", "output", REMOTE ? "lighthouse-staging" : "lighthouse");
 const PORT = 3104;
-const BASE = `http://localhost:${PORT}`;
-const PAGES = ["/", "/eigentuemer", "/staedte", "/funktionen", "/preise", "/netzwerke", "/kontakt"];
+const BASE = REMOTE ?? `http://localhost:${PORT}`;
+const PAGES = process.env.LH_PAGES?.split(",") ?? ["/", "/eigentuemer", "/staedte", "/funktionen", "/preise", "/netzwerke", "/kontakt"];
+const AUTH = process.env.BASIC_AUTH ? { Authorization: `Basic ${Buffer.from(process.env.BASIC_AUTH).toString("base64")}` } : undefined;
 const CATS = ["performance", "accessibility", "best-practices", "seo"];
 // Ladezeit (K9): Master-Vorgabe «< 1,5 s mobil» – FCP/LCP in Sekunden, TBT in ms, CLS
 const METRICS = [
@@ -36,12 +41,14 @@ async function waitFor(url, ms = 60_000) {
 }
 
 await mkdir(OUT, { recursive: true });
-try {
-  await fetch(`${BASE}/`);
-  console.error(`Port ${PORT} ist belegt – bitte den alten Server beenden.`);
-  process.exit(1);
-} catch {}
-const server = spawn("npx", ["next", "start", "-p", String(PORT)], {
+if (!REMOTE) {
+  try {
+    await fetch(`${BASE}/`);
+    console.error(`Port ${PORT} ist belegt – bitte den alten Server beenden.`);
+    process.exit(1);
+  } catch {}
+}
+const server = REMOTE ? null : spawn("npx", ["next", "start", "-p", String(PORT)], {
   cwd: path.join(ROOT, "web"),
   shell: true,
   env: { ...process.env, SITE_INDEXABLE: "true", TURNSTILE_ALLOW_TEST_KEYS: "true", MAIL_TRANSPORT: "console" },
@@ -51,7 +58,7 @@ const server = spawn("npx", ["next", "start", "-p", String(PORT)], {
 let chrome;
 const rows = [];
 try {
-  await waitFor(`${BASE}/`);
+  if (!REMOTE) await waitFor(`${BASE}/`);
   chrome = await chromeLauncher.launch({
     chromePath: chromium.executablePath(),
     chromeFlags: ["--headless=new", "--no-sandbox"],
@@ -63,18 +70,23 @@ try {
       logLevel: "error",
       onlyCategories: CATS,
       formFactor: "mobile",
+      ...(AUTH ? { extraHeaders: AUTH } : {}),
     });
     const lhr = result.lhr;
     const scores = Object.fromEntries(CATS.map((c) => [c, Math.round((lhr.categories[c]?.score ?? 0) * 100)]));
     const metrics = Object.fromEntries(METRICS.map(([k, id, fmt]) => [k, fmt(lhr.audits[id]?.numericValue ?? 0)]));
     rows.push({ page, ...scores, ...metrics });
     const file = page === "/" ? "start" : page.slice(1);
-    await writeFile(path.join(OUT, `${file}.json`), result.report);
+    // Basic-Auth steht sonst als extraHeaders im Bericht: vor dem Speichern entfernen
+    if (lhr.configSettings) delete lhr.configSettings.extraHeaders;
+    await writeFile(path.join(OUT, `${file}.json`), AUTH ? JSON.stringify(lhr, null, 2) : result.report);
     console.log(`${page.padEnd(14)} ${CATS.map((c) => `${c}: ${scores[c]}`).join(" · ")} · ${METRICS.map(([k]) => `${k.toUpperCase()} ${metrics[k]}`).join(" · ")}`);
   }
 } finally {
   await chrome?.kill();
-  if (process.platform === "win32" && server.pid) spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"], { stdio: "ignore" });
+  if (!server) {
+    // Staging: kein lokaler Server
+  } else if (process.platform === "win32" && server.pid) spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"], { stdio: "ignore" });
   else server.kill();
 }
 
@@ -82,7 +94,9 @@ const ok = (c, v) => (v >= TARGET[c] ? `${v}` : `**${v}** ✗`);
 const md = [
   `# Lighthouse mobil – ${new Date().toLocaleString("de-CH", { timeZone: "Europe/Zurich" })}`,
   "",
-  "Gemessen gegen `next start` mit `SITE_INDEXABLE=true`, Lighthouse-Standard «mobil» (gedrosselt).",
+  REMOTE
+    ? `Gemessen gegen ${REMOTE} (über Cloudflare, Basic-Auth; noindex bis Go-Live, darum SEO tief), Lighthouse-Standard «mobil» (gedrosselt).`
+    : "Gemessen gegen `next start` mit `SITE_INDEXABLE=true`, Lighthouse-Standard «mobil» (gedrosselt).",
   `Ziel: Performance ≥ ${TARGET.performance}, Accessibility ≥ ${TARGET.accessibility}, Best Practices ≥ ${TARGET["best-practices"]}, SEO ≥ ${TARGET.seo}.`,
   "",
   "| Seite | Performance | Accessibility | Best Practices | SEO | FCP | LCP | TBT | CLS |",
@@ -91,5 +105,5 @@ const md = [
   "",
 ].join("\n");
 await writeFile(path.join(OUT, "ergebnis.md"), md);
-console.log(`\nTabelle: tests/output/lighthouse/ergebnis.md`);
+console.log(`\nTabelle: ${path.relative(ROOT, path.join(OUT, "ergebnis.md"))}`);
 process.exit(0);

@@ -1,6 +1,6 @@
 # Caddy auf dem Server urbown-prod (UB05 Block 3, Muster drivers.one CX19).
 # /etc/caddy/Caddyfile ist ein Symlink auf diese Datei in /mnt/data/urbown/docker; nach einem Deploy:
-#   sudo caddy validate --config /etc/caddy/Caddyfile --envfile /etc/caddy/caddy.env && sudo systemctl reload caddy
+#   sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --envfile /etc/caddy/caddy.env && sudo systemctl reload caddy
 # Geheimes nur aus /etc/caddy/caddy.env (systemd EnvironmentFile, Rechte 640 root:caddy):
 #   STAGING_BASIC_AUTH_HASH  bcrypt-Hash (set-basic-auth.sh), nie im Repository
 # Voraussetzungen: Cloudflare «Full (strict)», Origin-Zertifikat unter /etc/caddy/certs/ (put-origin-cert.sh),
@@ -19,7 +19,12 @@
 staging.urbown.com {
 	tls /etc/caddy/certs/cloudflare-origin.pem /etc/caddy/certs/cloudflare-origin-key.pem
 
-	header X-Robots-Tag "noindex, nofollow"
+	# Sofort gesetzt (gilt auch für die 401 von basic_auth; «>» = verzögert fehlt dort). HSTS 1 Jahr, ohne
+	# includeSubDomains (mannheim.urbown.com liegt bei Hostpoint) und ohne preload (Entscheid 41).
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+	}
 
 	basic_auth {
 		urbown {$STAGING_BASIC_AUTH_HASH}
@@ -30,6 +35,8 @@ staging.urbown.com {
 	reverse_proxy 127.0.0.1:3000 {
 		header_up X-Real-IP {client_ip}
 		header_up X-Forwarded-For {client_ip}
+		# Next.js setzt X-Robots-Tag selbst: hier entfernen, sonst steht die Kopfzeile doppelt (S7, 04.12.2026)
+		header_down -X-Robots-Tag
 	}
 
 	# Zugriffsprotokoll JSON mit client_ip, höchstens 14 Tage (Datenschutz)
