@@ -28,11 +28,12 @@ fi
 mkdir -p "$MNT/urbown"; chown ubuntu:ubuntu "$MNT/urbown"
 echo "== Prüfung"
 grep " $MNT " /etc/fstab | sed 's/UUID=[^ ]*/UUID=…/'
-findmnt --verify --tab-file /etc/fstab >/dev/null && echo "fstab: findmnt --verify ok"
+findmnt --verify --tab-file /etc/fstab 2>&1 | grep -E "errors|[[EW]]"  # erwartet: 0 errors; Warnung zu /swapfile ist normal
 df -h "$MNT" | tail -1
 swapon --show --noheadings
 echo "swappiness $(cat /proc/sys/vm/swappiness)"
-sshd -T 2>/dev/null | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
+[ -d /run/sshd ] || install -d -m 0755 /run/sshd  # Ubuntu 24.04: ssh per Socket, Verzeichnis fehlt bis zur ersten Verbindung
+sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
 echo "unattended-upgrades $(systemctl is-active unattended-upgrades) / $(systemctl is-enabled unattended-upgrades)"
 timedatectl show -p Timezone -p NTPSynchronized | tr '\n' ' '; echo
 free -m | awk 'NR==2 {print "RAM gesamt " $2 " MB"}'
