@@ -1,0 +1,101 @@
+// drivers.one — Tailscale-Policy (Tailnet von marc-ixio@github).
+// CX19 Fix-Entscheidung 8: Server ausschliesslich über Tailscale erreichbar.
+//
+// Einspielen: https://login.tailscale.com/admin/acls → Reiter „Access controls"
+// → „JSON editor" → gesamten Inhalt ersetzen → „Save". Tailscale führt beim
+// Speichern die "tests"/"sshTests" unten aus und verweigert das Speichern,
+// wenn eine Regel nicht wie beabsichtigt wirkt.
+//
+// Diese Datei ist die Quelle; Änderungen zuerst hier, dann in die Konsole.
+{
+    "tagOwners": {
+        "tag:driversone-prod":    ["autogroup:admin"],
+        "tag:driversone-monitor": ["autogroup:admin"],
+        "tag:urbown-prod":        ["autogroup:admin"],
+        "tag:urbown-monitor":     ["autogroup:admin"],
+    },
+
+    "grants": [
+        // Marcs Geräte → beide Server, alle Ports.
+        {
+            "src": ["autogroup:member"],
+            "dst": ["tag:driversone-prod", "tag:driversone-monitor"],
+            "ip":  ["*"],
+        },
+        // Zürich → Genf nur Uptime Kuma (Backup-Heartbeat, Runbook Schritt 23).
+        {
+            "src": ["tag:driversone-prod"],
+            "dst": ["tag:driversone-monitor"],
+            "ip":  ["tcp:3001"],
+        },
+        {
+            "src": ["autogroup:member"],
+            "dst": ["tag:urbown-prod"],
+            "ip":  ["*"],
+        },
+        {
+            "src": ["autogroup:member"],
+            "dst": ["tag:urbown-monitor"],
+            "ip":  ["*"],
+        },
+        {
+            "src": ["tag:urbown-prod"],
+            "dst": ["tag:urbown-monitor"],
+            "ip":  ["tcp:3001"],
+        },
+
+        // Bewusst keine Regel von den Servern zu Marcs Geräten.
+    ],
+
+    "ssh": [
+        // Tailscale-SSH auf die Server, erneute Anmeldung alle 12 Stunden ("check").
+        {
+            "action": "check",
+            "src":    ["autogroup:member"],
+            "dst":    ["tag:driversone-prod", "tag:driversone-monitor"],
+            "users":  ["root", "ubuntu"],
+        },
+        // urbown: SSH auf urbown-prod
+        {
+            "src":    ["autogroup:member"],
+            "dst":    ["tag:urbown-prod"],
+            "users":  ["ubuntu"],
+            "action": "accept",
+        },
+        // urbown: SSH auf urbown-monitor-geneva
+        {
+            "src":    ["autogroup:member"],
+            "dst":    ["tag:urbown-monitor"],
+            "users":  ["ubuntu"],
+            "action": "accept",
+        },
+    ],
+
+    "tests": [
+        {
+            "src": "marc-ixio@github",
+            "accept": [
+                "tag:driversone-prod:22",
+                "tag:driversone-prod:443",
+                "tag:driversone-monitor:3001",
+            ],
+        },
+        {
+            "src":    "tag:driversone-prod",
+            "accept": ["tag:driversone-monitor:3001"],
+            "deny":   ["tag:driversone-monitor:22", "marc-ixio@github:22"],
+        },
+        {
+            "src":  "tag:driversone-monitor",
+            "deny": ["tag:driversone-prod:22", "tag:driversone-prod:443", "marc-ixio@github:22"],
+        },
+    ],
+
+    "sshTests": [
+        {
+            "src":   "marc-ixio@github",
+            "dst":   ["tag:driversone-prod", "tag:driversone-monitor"],
+            "check": ["root", "ubuntu"],
+        },
+    ],
+}
