@@ -235,4 +235,4 @@ Keine offenen Produktfragen (Antworten vom 03.12.2026 oben eingearbeitet).
 
 ## Nächster Schritt
 
-Teil G (Tests, Lighthouse Landing/App, Abnahme-Screenshots, Bericht nach «Abschluss»). Von Marc: `docs/tailscale-policy.hujson`; `sg-check.sh`-Ausgabe gegen die echte Security Group (Runbook B3).
+Teil G (Tests, Lighthouse Landing/App, Abnahme-Screenshots, Bericht nach «Abschluss»). Von Marc: gespeicherte Tailscale-Policy (mit urbown-Tests und SSH «check») zum Ablegen. In UB06: `sg-check.sh` gegen die echte Security Group nachholen (Runbook B3, Entscheid Marc 04.12.2026).
